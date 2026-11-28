@@ -1,0 +1,65 @@
+{
+  "gmail": {
+    "email": "ban@gmail.com",
+    "app_password": "DIEN_MAT_KHAU_UNG_DUNG_16_KY_TU",
+    "thu_muc": "INBOX",
+    "so_ngay_quet_lai": 1
+  },
+  "chu_ky_phut": 3,
+
+  "kenh_thong_bao": ["app"],
+
+  "firebase": {
+    "service_account": "service-account.json",
+    "app_url": "https://TEN-PROJECT.web.app"
+  },
+
+  "telegram": {
+    "bot_token": "DIEN_TOKEN_BOT",
+    "chat_id": "DIEN_CHAT_ID"
+  },
+
+  "bo_loc": {
+    "tu_nhu_cau": [
+      "tìm gia sư", "cần gia sư", "cần tìm gia sư", "tìm gs", "cần gs", "cần tìm gs",
+      "tìm thầy", "tìm cô", "cần thầy", "cần cô", "tìm người dạy", "cần người dạy",
+      "tìm giáo viên", "cần giáo viên", "tìm người kèm", "cần người kèm"
+    ],
+    "mon_hoc": ["toán", "đại số", "hình học", "giải tích", "lý", "lí", "vật lý", "vật lí", "hóa", "hoá", "hóa học", "hoá học", "khối a", "khối a00", "khối a01"],
+    "lop": [10, 11, 12],
+    "gio_toi_da": 54,
+    "tu_loai_tru": [
+      "kèm 1:1", "kèm 1-1", "kèm 1 1", "1 kèm 1", "1:1", "1-1",
+      "offline", "off", "học off", "dạy off", "trực tiếp",
+      "dạy ở nhà", "học ở nhà", "dạy tại nhà", "học tại nhà", "tại nhà", "đến nhà", "tới nhà", "qua nhà",
+      "địa chỉ", "chung cư", "khu đô thị", "kđt", "kdc", "số nhà", "bến xe",
+      "cầu giấy", "đống đa", "hai bà trưng", "thanh xuân", "hoàng mai", "hà đông", "nam từ liêm", "bắc từ liêm", "ba đình", "tây hồ", "long biên", "gia lâm", "đông anh", "thanh trì", "hoài đức", "mỹ đình", "lạc long quân",
+      "bình thạnh", "gò vấp", "tân bình", "tân phú", "phú nhuận", "thủ đức", "bình tân",
+      "tiểu học", "cấp 1", "cấp 2", "thcs", "mầm non",
+      "nhận dạy", "nhận kèm", "nhận lớp", "nhận gia sư", "nhận thêm học", "tìm lớp gia sư", "tìm lớp dạy", "tìm thêm học sinh", "tìm học viên", "em nhận", "mình nhận", "anh nhận", "chị nhận", "thầy nhận", "cô nhận",
+      "trung tâm tuyển", "tuyển trợ giảng", "tuyển ctv", "khai giảng",
+      "đã tìm được", "đã có gia sư"
+    ],
+    "cum_de_nham": [
+      "toàn bộ", "hoàn toàn", "an toàn", "toàn diện", "toàn quốc", "toàn thể", "toàn tâm",
+      "thanh hóa", "thanh hoá", "khánh hòa", "khánh hoà", "hòa bình", "hoà bình", "văn hóa", "văn hoá", "hoa kỳ", "điều hòa",
+      "lý do", "lí do", "lý tưởng", "quản lý", "quản lí", "xử lý", "xử lí", "hợp lý", "hợp lí", "tâm lý", "tâm lí", "đại lý", "lý lịch", "địa lý", "địa lí", "sinh lý", "sinh lí"
+    ]
+  },
+
+  "ai": {
+    "bat": false,
+    "gemini_api_key": "DIEN_GEMINI_API_KEY",
+    "model": "gemini-2.5-flash"
+  },
+
+  "mau_theo_mon": {
+    "toan": "Ib anh zalo: 0xxx xxx xxx\nMẫu bình luận môn Toán...",
+    "ly": "*Ib anh zalo: 0xxx xxx xxx\nMẫu bình luận môn Lý...",
+    "hoa": "Ib anh zalo: 0xxx xxx xxx\nMẫu bình luận môn Hóa..."
+  },
+
+  "mau_binh_luan_mac_dinh": "*Ib anh zalo: 0xxx xxx xxx\n*Học thử MIỄN PHÍ\nLộ trình rõ ràng kèm từ mất gốc lên nâng cao nha",
+
+  "ho_so_gia_su": "Tên: ...\nĐiểm thi ĐH: ...\nThành tích: ...\nMôn/lớp nhận dạy: Toán, Lý, Hóa 10-12\nHình thức: online\nHọc phí: ...k/buổi\nHọc thử: miễn phí 1 buổi\nZalo: 0xxx xxx xxx"
+}

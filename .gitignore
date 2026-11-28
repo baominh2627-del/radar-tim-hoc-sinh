@@ -1,0 +1,11 @@
+config.json
+seen.json
+service-account*.json
+*firebase-adminsdk*.json
+app/.firebase/
+app/.firebaserc
+__pycache__/
+radar.log
+radar.log.old
+radar.lock
+Screenshot*.png
