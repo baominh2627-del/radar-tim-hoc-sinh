@@ -227,9 +227,12 @@ def tach_ten_nhom(subject):
 
 _NHU_CAU_RE = re.compile(
     r"(?<![a-z0-9])(?:"
-    r"(?:tim|can|muon tim|kiem|kim|tuyen|hoi)\b[^.!?\n]{0,32}?\b(?:gia su|gs|gsu|giao vien|gv|thay|co|"
-    r"nguoi day|nguoi kem|ban day|ban kem|sv day|sv kem|sinh vien day|sinh vien kem|anh chi day|anh chi kem|ac day|ac kem)"
-    r"|(?:co ai|ai nhan|anh chi nao|ban nao|thay co nao|ai day|ai kem)\b[^.!?\n]{0,24}?\b(?:day|kem|gia su|gs|mon|toan|ly|li|vat ly|vat li|hoa)"
+    r"(?:tim|can|muon|kiem|kim|tuyen|hoi)\b[^.!?\n]{0,32}?\b(?:gia su|gs|gsu|giao vien|gv|thay|co|"
+    r"nguoi day|nguoi kem|day kem|day hoc|kem)\b"
+    r"|(?:tim|can|muon|kiem|kim)\b[^.!?\n]{0,28}?\b(?:sv|sinh vien|ban|anh chi|ac|nguoi)\b[^.!?\n]{0,18}?\b(?:day|kem|huong dan|on)\b"
+    r"|(?:tim|can|muon|kiem|kim)\b[^.!?\n]{0,14}?\b(?:lop|nhom)\b[^.!?\n]{0,24}?\b(?:toan|dai so|hinh hoc|giai tich|ly|li|vat ly|vat li|hoa|hoa hoc|khoi a|hoc|on|nhom nho)\b"
+    r"|(?:can|muon|tim)\s+(?:hoc|on|theo)\b[^.!?\n]{0,24}?\b(?:toan|dai so|hinh hoc|giai tich|ly|li|vat ly|vat li|hoa|hoa hoc|nhom nho)\b"
+    r"|(?:co ai|ai nhan|anh chi nao|ban nao|thay co nao|ai day|ai kem)\b[^.!?\n]{0,24}?\b(?:day|kem|gia su|gs|mon|toan|ly|li|vat ly|vat li|hoa)\b"
     r"|(?:can kem|can hoc kem|muon hoc kem|pass lop|nhuong lop)"
     r")(?![a-z0-9])"
 )
@@ -246,7 +249,7 @@ _GIA_SU_TU_PR_RE = re.compile(
     r"|doi tuong nhan day"
     r"|nhan\s+(?:day|kem|on|gia su|gs|lop|boi duong|lay lai goc)"
     r"|goc\s+tim\s+(?:lop|hoc sinh|hoc vien)"
-    r"|(?:mo\s+lop|gom\s+nhom|chieu\s+sinh|tuyen\s+sinh|tuyen\s+(?:them\s+)?(?:hoc sinh|hoc vien))"
+    r"|(?:mo\s+lop|gom\s+nhom|chieu\s+sinh|tuyen\s+sinh|tuyen\s+(?:them\s+)?(?:hoc sinh|hoc vien)|con\s+\d+\s+slot)"
     r")(?![a-z0-9])"
 )
 
