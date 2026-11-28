@@ -253,18 +253,22 @@ _GIA_SU_TU_PR_RE = re.compile(
     r")(?![a-z0-9])"
 )
 
-# Nhận diện bài ghi rõ địa chỉ nhà / đường / ngõ / phường / quận (tức dạy trực tiếp offline)
+# Nhận diện bài ghi rõ địa chỉ / khu vực (tức dạy trực tiếp offline)
 _DIA_CHI_ACCENT_RE = re.compile(
     r"(?<![a-zà-ỹ0-9])(?:"
-    r"địa\s*chỉ|đ/c|đc\s*:|dc\s*:|khu\s*vực\s*:|kv\s*:|nơi\s*học\s*:|nơi\s*dạy\s*:|địa\s*điểm\s*:"
-    r"|số\s*nhà|nhà\s+ở|ngõ\s+\w+|ngách\s+\w+|hẻm\s+\w+|kiệt\s+\w+|ấp\s+\w+|thôn\s+\w+|xóm\s+\w+"
+    r"địa\s*chỉ|đ/c|đc\s*:|dc\s*:|khu\s*vực|(?<!\d)kv(?:\s*:|\s+(?![0-9]))|nơi\s*học|nơi\s*dạy|địa\s*điểm"
+    r"|số\s*nhà|nhà\s+ở|ngõ\s+\w+|ngách\s+\w+|hẻm\s+\w+|kiệt\s+\w+|ấp\s+\w+|thôn\s+\w+|xóm\s+\w+|phố\s+[a-zà-ỹ0-9]|ngã\s+(?:tư|ba|năm|sáu)\b"
     r"|(?<!quãng\s)(?<!con\s)(?<!tương\s)đường\s+(?!(?:tròn|thẳng|cao|phân\s+giác|trung\s+tuyến|trung\s+trực|tiệm\s+cận|sức|cong|chéo|kính|sinh|chuẩn|biểu\s+diễn|lối|dài|đi|truyền|dẫn|dây)\b)[a-zà-ỹ0-9]"
     r"|chung\s*cư|khu\s*đô\s*thị|kđt\b|kdc\b|tòa\s+nhà|bến\s*xe"
     r"|phường\s+[a-zà-ỹ0-9]|quận\s+[a-zà-ỹ0-9]|huyện\s+[a-zà-ỹ0-9]|tp\.?\s*thủ\s*đức"
     r"|(?:bạn|anh|chị|thầy|cô|ai)\s+nào\s+đi\s+được|cần\s+[^\n.!?]{0,20}\bđến\s+(?:nhà|ôn|dạy|kèm)"
-    r"|(?:\b\d{1,4}[a-z]?(?:/\d{1,4})?\s+(?:lạc\s+long\s+quân|xuân\s+thủy|cầu\s+giấy|nguyễn\s+trãi|giải\s+phóng|minh\s+khai|chùa\s+láng|láng\s+hạ|đê\s+la\s+thành|tây\s+sơn|trường\s+chinh|phạm\s+văn\s+đồng|hoàng\s+quốc\s+việt|nguyễn\s+chí\s+thanh|kim\s+mã|liễu\s+giai|đội\s+cấn|thụy\s+khuê|âu\s+cơ|nguyễn\s+văn\s+cừ|vườn\s+lài))"
+    r"|(?:\b\d{1,4}[a-z]?(?:/\d{1,4})?\s+(?:lạc\s+long\s+quân|xuân\s+thủy|cầu\s+giấy|nguyễn\s+trãi|giải\s+phóng|minh\s+khai|chùa\s+láng|láng\s+hạ|đê\s+la\s+thành|tây\s+sơn|trường\s+chinh|phạm\s+văn\s+đồng|hoàng\s+quốc\s+việt|nguyễn\s+chí\s+thanh|kim\s+mã|liễu\s+giai|đội\s+cấn|thụy\s+khuê|âu\s+cơ|nguyễn\s+văn\s+cừ|vườn\s+lài|võ\s+thị\s+sáu))"
     r")",
     re.IGNORECASE,
+)
+
+_DIA_CHI_NORM_RE = re.compile(
+    r"(?<![a-z0-9])(?:khu\s+vuc|dia\s+chi|dia\s+diem|noi\s+hoc|noi\s+day)(?![a-z0-9])"
 )
 
 # Chỉ áp dụng sau TÊN MÔN (không có chữ "lớp"): tránh nhầm "Toán 2 buổi", "Lý 100k", "Toán 1 tuần 3 buổi" thành số lớp
@@ -318,9 +322,9 @@ def danh_gia_bai(text, cfg, subject="", age_hours=None, age_text=""):
     raw_clean = "\n".join(lines_raw)
     norm = bo_dau(raw_clean)
 
-    m_dc = _DIA_CHI_ACCENT_RE.search(raw_clean)
+    m_dc = _DIA_CHI_ACCENT_RE.search(raw_clean) or _DIA_CHI_NORM_RE.search(norm)
     if m_dc:
-        return False, f"ghi địa chỉ trực tiếp ({m_dc.group(0).strip()})"
+        return False, f"ghi khu vực / địa chỉ trực tiếp ({m_dc.group(0).strip()})"
 
     loai = co_tu_khoa(norm, f.get("tu_loai_tru", []))
     if loai:
