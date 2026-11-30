@@ -48,6 +48,42 @@ function guessTemplateByReason(reason = "") {
   return templates.toan || templates.ly || templates.hoa || "";
 }
 
+const RESERVED_GROUP_SLUGS = new Set([
+  "feed", "discover", "joins", "create", "notifications", "search", "categories", "your_groups",
+]);
+
+function buildGroupSearchQuery(text) {
+  const cleaned = (text || "")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  const words = cleaned.split(" ").filter(Boolean);
+  let out = "";
+  for (const w of words.slice(0, 11)) {
+    if (out && out.length + 1 + w.length > 64) break;
+    out = out ? `${out} ${w}` : w;
+  }
+  return out || cleaned.slice(0, 64).trim();
+}
+
+function resolveOpenLink(rawLink, postText) {
+  const base = (rawLink || "").split("#")[0].trim();
+  if (!base) return "";
+  if (/(\/posts\/|\/permalink\/|story_fbid=|\/share\/p\/|\/search\/)/i.test(base)) {
+    return base;
+  }
+  const m = base.match(/^https?:\/\/(?:www\.|web\.|m\.)?facebook\.com\/groups\/([^/?#]+)\/?(?:\?.*)?$/i);
+  if (m && !RESERVED_GROUP_SLUGS.has(m[1].toLowerCase())) {
+    const q = buildGroupSearchQuery(postText);
+    if (q) {
+      return `https://www.facebook.com/groups/${m[1]}/search/?q=${encodeURIComponent(q)}`;
+    }
+  }
+  return base;
+}
+
 function timeAgo(date) {
   if (!date) return "";
   const s = Math.floor((Date.now() - date.getTime()) / 1000);
@@ -202,8 +238,8 @@ function render() {
         await copyText(cmt, "📋 Đã copy bình luận — dán vào Facebook nhé!");
       }
       if (p.link) {
-        const snippet = (p.text || "").replace(/\s+/g, " ").trim().slice(0, 50);
-        const base = p.link.split("#")[0];
+        const snippet = (p.text || "").replace(/\s+/g, " ").trim().slice(0, 80);
+        const base = resolveOpenLink(p.link, p.text || "");
         const hash = new URLSearchParams();
         if (snippet) hash.set("radar_q", snippet);
         if (cmt) hash.set("radar_cmt", cmt);

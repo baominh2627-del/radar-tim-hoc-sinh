@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Radar Tìm Học Sinh — Canh Nhóm FB v3",
-  "version": "3.2.0",
-  "description": "Tích chọn các Group Tìm Gia Sư ngon nhất, tự canh bài mới nhất (kể cả bài chữ to/nền màu) và dẫn thẳng tới bài kèm bình luận soạn sẵn.",
+  "version": "3.3.0",
+  "description": "Tích chọn các Group Tìm Gia Sư ngon nhất, tự canh bài mới nhất (kể cả bài chữ to/nền màu) và dẫn thẳng tới đúng bài viết kèm bình luận soạn sẵn.",
   "permissions": ["storage", "alarms", "tabs"],
   "host_permissions": [
     "http://127.0.0.1:8765/*",
@@ -18,6 +18,12 @@
     "service_worker": "background.js"
   },
   "content_scripts": [
+    {
+      "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
+      "js": ["permalink_bridge.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
     {
       "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
       "js": ["content.js"],
