@@ -227,13 +227,31 @@ def tach_ten_nhom(subject):
 
 _NHU_CAU_RE = re.compile(
     r"(?<![a-z0-9])(?:"
-    r"(?:tim|can|muon|kiem|kim|tuyen|hoi)\b[^.!?\n]{0,32}?\b(?:gia su|gs|gsu|giao vien|gv|thay|co|"
-    r"nguoi day|nguoi kem|day kem|day hoc|kem)\b"
-    r"|(?:tim|can|muon|kiem|kim)\b[^.!?\n]{0,28}?\b(?:sv|sinh vien|ban|anh chi|ac|nguoi)\b[^.!?\n]{0,18}?\b(?:day|kem|huong dan|on)\b"
-    r"|(?:tim|can|muon|kiem|kim)\b[^.!?\n]{0,14}?\b(?:lop|nhom)\b[^.!?\n]{0,24}?\b(?:toan|dai so|hinh hoc|giai tich|ly|li|vat ly|vat li|hoa|hoa hoc|khoi a|hoc|on|nhom nho)\b"
-    r"|(?:can|muon|tim)\s+(?:hoc|on|theo)\b[^.!?\n]{0,24}?\b(?:toan|dai so|hinh hoc|giai tich|ly|li|vat ly|vat li|hoa|hoa hoc|nhom nho)\b"
+    r"(?:(?<!tha\s)tim|can|muon|kiem|kim|tuyen|hoi)\b[^.!?\n]{0,32}?\b(?:gia su|gs|gsu|giao vien|gv|thay|co|"
+    r"nguoi day|nguoi kem|day kem|day hoc|kem\s+(?:hoc|toan|ly|li|vat\s+ly|vat\s+li|hoa|con|be|em|chau|ban|lop|on|mon))\b"
+    r"|(?:(?<!tha\s)tim|can|muon|kiem|kim)\b[^.!?\n]{0,28}?\b(?:sv|sinh vien|ban|anh chi|ac|nguoi)\b[^.!?\n]{0,18}?\b(?:day|kem|huong dan|on)\b"
+    r"|(?:(?<!tha\s)tim|can|muon|kiem|kim)\b[^.!?\n]{0,14}?\b(?:lop|nhom)\b[^.!?\n]{0,24}?\b(?:toan|dai so|hinh hoc|giai tich|ly|li|vat ly|vat li|hoa|hoa hoc|khoi a|hoc|on|nhom nho)\b"
+    r"|(?:can|muon|(?<!tha\s)tim)\s+(?:hoc|on|theo)\b[^.!?\n]{0,24}?\b(?:toan|dai so|hinh hoc|giai tich|ly|li|vat ly|vat li|hoa|hoa hoc|nhom nho)\b"
     r"|(?:co ai|ai nhan|anh chi nao|ban nao|thay co nao|ai day|ai kem)\b[^.!?\n]{0,24}?\b(?:day|kem|gia su|gs|mon|toan|ly|li|vat ly|vat li|hoa)\b"
     r"|(?:can kem|can hoc kem|muon hoc kem|pass lop|nhuong lop)"
+    r")(?![a-z0-9])"
+)
+
+# Nhận diện bài BÁN / CHIA SẺ / TẶNG TÀI LIỆU, ĐỀ THI, FILE WORD/PDF, CÂU TƯƠNG TÁC
+_BAN_TAI_LIEU_RE = re.compile(
+    r"(?<![a-z0-9])(?:"
+    r"chuyen\s+giao\s+(?:full|toan\s+bo|bo|chuong\s+trinh|tai\s+lieu|giao\s+an|de\s+thi)"
+    r"|(?:ban|file)\s+(?:word|pdf)\b|file\s+(?:mem|de\s+thi|bai\s+tap|giao\s+an|tai\s+lieu)"
+    r"|danh\s+rieng\s+cho\s+(?:gv|giao\s+vien|thay\s+co|hoc\s+sinh)"
+    r"|quy\s+thay\s+co|thay\s+co\s+nao\s+(?:can|quan\s+tam)|gv\s+nao\s+(?:can|quan\s+tam)"
+    r"|(?:ban|pass|thanh\s+ly|chia\s+se|tang|gui\s+tang|share|gom|order)\s+(?:full\s+|bo\s+|combo\s+)?(?:tai\s+lieu|sach|giao\s+an|de\s+thi|bo\s+de|khoa\s+hoc|file\s+(?:word|pdf|de))"
+    r"|(?:nhan|tai)\s+(?:tai\s+lieu|file\s+(?:pdf|word|de)|bo\s+de|de\s+thi)|tai\s+lieu\s+(?:free|mien\s+phi|sieu\s+hay|cuc\s+dep|dc\s+suu\s+tam|duoc\s+suu\s+tam|bien\s+soan)"
+    r"|suu\s+tam\s+va\s+bien\s+soan|bo\s+tuyen\s+tap|ngan\s+hang\s+(?:de\s+thi|cau\s+hoi)|giao\s+an\s+(?:word|dien\s+tu|powerpoint)"
+    r"|kem\s+(?:dap\s+an|loi\s+giai|bai\s+giai)\s+chi\s+tiet"
+    r"|hon\s+\d[\d.,]*\s*(?:cau\b|de\s+thi|trang\b|file\b)"
+    r"|tha\s+tim\b[^.!?\n]{0,45}\b(?:cmt|comment|binh\s+luan|chia\s+se|share|tag)"
+    r"|tag\s+\d+\s+ban\b|theo\s+doi\s+(?:co|thay|page|fanpage|kenh)\b[^.!?\n]{0,35}\bkhong\s+bo\s+lo"
+    r"|trac\s+nghiem\s+dung\s+sai\b[^.!?\n]{0,80}\btra\s+loi\s+ngan"
     r")(?![a-z0-9])"
 )
 
@@ -259,16 +277,43 @@ _DIA_CHI_ACCENT_RE = re.compile(
     r"địa\s*chỉ|đ/c|đc\s*:|dc\s*:|khu\s*vực|(?<!\d)kv(?:\s*:|\s+(?![0-9]))|nơi\s*học|nơi\s*dạy|địa\s*điểm"
     r"|số\s*nhà|nhà\s+ở|ngõ\s+\w+|ngách\s+\w+|hẻm\s+\w+|kiệt\s+\w+|ấp\s+\w+|thôn\s+\w+|xóm\s+\w+|phố\s+[a-zà-ỹ0-9]|ngã\s+(?:tư|ba|năm|sáu)\b"
     r"|(?<!quãng\s)(?<!con\s)(?<!tương\s)đường\s+(?!(?:tròn|thẳng|cao|phân\s+giác|trung\s+tuyến|trung\s+trực|tiệm\s+cận|sức|cong|chéo|kính|sinh|chuẩn|biểu\s+diễn|lối|dài|đi|truyền|dẫn|dây)\b)[a-zà-ỹ0-9]"
-    r"|chung\s*cư|khu\s*đô\s*thị|kđt\b|kdc\b|tòa\s+nhà|bến\s*xe"
-    r"|phường\s+[a-zà-ỹ0-9]|quận\s+[a-zà-ỹ0-9]|huyện\s+[a-zà-ỹ0-9]|tp\.?\s*thủ\s*đức"
+    r"|chung\s*cư|khu\s*đô\s*thị|kđt\b|kdc\b|khu\s+dân\s+cư|tòa\s+nhà|bến\s*xe"
+    r"|phường\s+[a-zà-ỹ0-9]|quận\s+[a-zà-ỹ0-9]|huyện\s+[a-zà-ỹ0-9]|thị\s+xã\s+[a-zà-ỹ0-9]|thị\s+trấn\s+[a-zà-ỹ0-9]"
+    r"|q\.\s*(?:[1-9]|1[0-2]|[a-zà-ỹ]{2,})(?![0-9a-zà-ỹ])|q\s*(?:[1-9]|1[0-2])(?![0-9a-zà-ỹ=])"
+    r"|p\.\s*(?:\d{1,2}\b|[a-zà-ỹ]{2,})|(?:tx|tt)\.\s*[a-zà-ỹ]{2,}|tp\.?\s*thủ\s*đức"
     r"|(?:bạn|anh|chị|thầy|cô|ai)\s+nào\s+đi\s+được|cần\s+[^\n.!?]{0,20}\bđến\s+(?:nhà|ôn|dạy|kèm)"
-    r"|(?:\b\d{1,4}[a-z]?(?:/\d{1,4})?\s+(?:lạc\s+long\s+quân|xuân\s+thủy|cầu\s+giấy|nguyễn\s+trãi|giải\s+phóng|minh\s+khai|chùa\s+láng|láng\s+hạ|đê\s+la\s+thành|tây\s+sơn|trường\s+chinh|phạm\s+văn\s+đồng|hoàng\s+quốc\s+việt|nguyễn\s+chí\s+thanh|kim\s+mã|liễu\s+giai|đội\s+cấn|thụy\s+khuê|âu\s+cơ|nguyễn\s+văn\s+cừ|vườn\s+lài|võ\s+thị\s+sáu))"
+    r"|(?:\b\d{1,4}[a-z]?(?:/\d{1,4})?\s+(?:lạc\s+long\s+quân|xuân\s+thủy|cầu\s+giấy|nguyễn\s+trãi|giải\s+phóng|minh\s+khai|chùa\s+láng|láng\s+hạ|đê\s+la\s+thành|tây\s+sơn|trường\s+chinh|phạm\s+văn\s+đồng|hoàng\s+quốc\s+việt|nguyễn\s+chí\s+thanh|kim\s+mã|liễu\s+giai|đội\s+cấn|thụy\s+khuê|âu\s+cơ|nguyễn\s+văn\s+cừ|vườn\s+lài|võ\s+thị\s+sáu|lý\s+phục\s+nam))"
     r")",
     re.IGNORECASE,
 )
 
 _DIA_CHI_NORM_RE = re.compile(
     r"(?<![a-z0-9])(?:khu\s+vuc|dia\s+chi|dia\s+diem|noi\s+hoc|noi\s+day)(?![a-z0-9])"
+)
+
+# Bài có ghi rõ từ khóa học online
+_CO_ONLINE_RE = re.compile(
+    r"(?<![a-z0-9])(?:online|onl|truc\s+tuyen|qua\s+zoom|qua\s+meet|google\s+meet|hoc\s+on\b|day\s+on\b)(?![a-z0-9])"
+)
+
+# Nếu bài KHÔNG ghi online mà ghi "ở / tại / gần / nhà + Tên Riêng Địa Danh" (vd: "ở Lý Phục Nam", "nhà Võ Thị Sáu") -> dạy offline
+_O_DIA_DANH_CASE_RE = re.compile(
+    r"(?<![A-Za-zÀ-ỹ0-9])(?:ở|Ở|tại|Tại|gần|Gần|nhà|Nhà|khu|Khu)\s+"
+    r"([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,4})"
+)
+_O_DIA_DANH_BO_QUA = (
+    "thpt", "thcs", "truong", "dai hoc", "hoc vien", "cao dang", "nha nuoc", "nha truong",
+    "nha giao", "viet nam", "nuoc ngoai", "tot nghiep", "danh gia", "chuyen de", "quoc gia",
+)
+
+# Địa danh quận/huyện/phường/KĐT/tỉnh thành phổ biến (nếu bài KHÔNG ghi online mà nhắc tới -> dạy offline)
+_DIA_DANH_OFFLINE_RE = re.compile(
+    r"(?<![a-z0-9])(?:"
+    r"thach\s+that|quoc\s+oai|chuong\s+my|dan\s+phuong|thanh\s+oai|thuong\s+tin|soc\s+son|me\s+linh|ba\s+vi|son\s+tay|phuc\s+tho|my\s+duc|ung\s+hoa|phu\s+xuyen|hoan\s+kiem"
+    r"|binh\s+chanh|hoc\s+mon|cu\s+chi|nha\s+be|can\s+gio|tp\.?\s*hcm|tphcm|ho\s+chi\s+minh|sai\s+gon|ha\s+noi|(?:o|tai)\s+(?:hn|hcm)|da\s+nang|hai\s+phong|can\s+tho|binh\s+duong|dong\s+nai|bien\s+hoa|di\s+an|thuan\s+an|thu\s+dau\s+mot|nha\s+trang|vung\s+tau|da\s+lat|ha\s+long|bac\s+ninh|hai\s+duong|thai\s+nguyen|hung\s+yen|vinh\s+phuc"
+    r"|linh\s+dam|van\s+quan|xa\s+la|bach\s+mai|trieu\s+khuc|co\s+nhue|me\s+tri|nhan\s+chinh|dich\s+vong|mai\s+dich|phu\s+dien|tay\s+mo|dai\s+mo|yen\s+hoa|trung\s+hoa|trung\s+kinh|khuong\s+dinh|khuong\s+trung|dinh\s+cong|tan\s+mai|truong\s+dinh|tam\s+trinh|kim\s+giang"
+    r"|thao\s+dien|phu\s+my\s+hung|vinhomes|ocean\s+park|smart\s+city|times\s+city|royal\s+city|ecopark|ciputra|goldmark"
+    r")(?![a-z0-9])"
 )
 
 # Chỉ áp dụng sau TÊN MÔN (không có chữ "lớp"): tránh nhầm "Toán 2 buổi", "Lý 100k", "Toán 1 tuần 3 buổi" thành số lớp
@@ -326,9 +371,23 @@ def danh_gia_bai(text, cfg, subject="", age_hours=None, age_text=""):
     if m_dc:
         return False, f"ghi khu vực / địa chỉ trực tiếp ({m_dc.group(0).strip()})"
 
+    co_online = bool(_CO_ONLINE_RE.search(norm))
+    if not co_online:
+        for m_od in _O_DIA_DANH_CASE_RE.finditer(raw_clean):
+            ten_dd = bo_dau(m_od.group(1)).strip()
+            if not any(ten_dd.startswith(bp) for bp in _O_DIA_DANH_BO_QUA):
+                return False, f"ghi địa chỉ dạy offline ({m_od.group(0).strip()})"
+        m_dd = _DIA_DANH_OFFLINE_RE.search(norm)
+        if m_dd:
+            return False, f"ghi khu vực / quận huyện dạy offline ({m_dd.group(0).strip()})"
+
     loai = co_tu_khoa(norm, f.get("tu_loai_tru", []))
     if loai:
         return False, f"có từ loại trừ: {', '.join(loai)}"
+
+    m_tl = _BAN_TAI_LIEU_RE.search(norm)
+    if m_tl:
+        return False, f"bài bán / chia sẻ tài liệu ôn thi ({m_tl.group(0).strip()})"
 
     m_pr = _GIA_SU_TU_PR_RE.search(norm)
     if m_pr:
