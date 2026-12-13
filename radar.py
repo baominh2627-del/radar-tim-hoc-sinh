@@ -18,9 +18,11 @@ Cách chạy:
 """
 
 import argparse
+import copy
 import email
 import imaplib
 import json
+import os
 import re
 import sys
 import threading
@@ -41,6 +43,7 @@ LOG_PATH = BASE_DIR / "radar.log"
 LOCK_PATH = BASE_DIR / "radar.lock"
 _lock_fh = None
 _seen_lock = threading.Lock()
+_seen_mem_ids = set()
 _recent_events = []
 
 try:
@@ -98,12 +101,44 @@ def co_tu_khoa(text_norm, keywords):
 
 def load_json(path, fallback):
     if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
-    return fallback
+        try:
+            raw = path.read_text(encoding="utf-8").strip()
+            if not raw:
+                raise ValueError("file trống (0 byte)")
+            data = json.loads(raw)
+            if path == SEEN_PATH and isinstance(data, dict):
+                ids = list(dict.fromkeys(list(data.get("ids", [])) + list(_seen_mem_ids)))[-5000:]
+                data["ids"] = ids
+            return data
+        except (json.JSONDecodeError, OSError, ValueError) as e:
+            log(f"⚠️ File {path.name} bị lỗi/trống ({e}) — tự phục hồi để tool tiếp tục chạy!")
+            if path == SEEN_PATH:
+                return {"ids": list(_seen_mem_ids)[-5000:]}
+            return copy.deepcopy(fallback)
+    if path == SEEN_PATH and _seen_mem_ids:
+        return {"ids": list(_seen_mem_ids)[-5000:]}
+    return copy.deepcopy(fallback)
 
 
 def save_json(path, data):
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    if path == SEEN_PATH and isinstance(data, dict):
+        _seen_mem_ids.clear()
+        _seen_mem_ids.update(data.get("ids", []))
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        with tmp.open("w", encoding="utf-8") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except OSError as e:
+        log(f"⚠️ Không ghi được {path.name} ({e}) — vẫn giữ dữ liệu trong RAM để tool không bị dừng.")
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
 
 
 # ----------------------------------------------------------- đọc nội dung email
