@@ -298,7 +298,7 @@ _GIA_SU_TU_PR_RE = re.compile(
     r"|(?:phu huynh|ba me|bo me)\s+(?:nao\s+)?(?:co nhu cau|quan tam)"
     r"|(?:em|minh|con|anh|chi|toi)\s+(?:hien\s+)?(?:dang\s+)?la\s+(?:sinh vien|sv|giao vien|gv|cu nhan|thac si|gia su)"
     r"|con/em\s+(?:dang|xin|nhan|cam on|se)"
-    r"|(?:theo|dinh kem)\s+cv\b|cv\s+(?:duoi day|ben duoi|cua em|cua minh)"
+    r"|(?:theo|dinh\s+kem|gui\s+kem)\s+cv\b|cv\s+(?:cua\s+em|cua\s+minh|cua\s+con)"
     r"|doi tuong nhan day"
     r"|nhan\s+(?:day|kem|on|gia su|gs|lop|boi duong|lay lai goc)"
     r"|goc\s+tim\s+(?:lop|hoc sinh|hoc vien)"

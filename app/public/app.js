@@ -52,29 +52,38 @@ const RESERVED_GROUP_SLUGS = new Set([
   "feed", "discover", "joins", "create", "notifications", "search", "categories", "your_groups",
 ]);
 
+const SEARCH_FILLER_WORDS = new Set([
+  "ạ", "a", "nha", "nhé", "nhe", "nhỉ", "nhi", "ơi", "oi", "với", "voi", "huhu", "hic", "hicc", "mn", "mng",
+]);
+
 function buildGroupSearchQuery(text) {
-  const cleaned = (text || "")
-    .replace(/https?:\/\/\S+/gi, " ")
+  const raw = (text || "").replace(/https?:\/\/\S+/gi, " ").trim();
+  if (!raw) return "";
+  const firstClause = raw.split(/[\n.!?,;()]+/).map((s) => s.trim()).find((s) => s.length >= 12) || raw;
+  const source = firstClause.split(/\s+/).length >= 4 ? firstClause : raw;
+  const cleaned = source
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
   if (!cleaned) return "";
-  const words = cleaned.split(" ").filter(Boolean);
+  const words = cleaned.split(" ").filter((w) => w && !SEARCH_FILLER_WORDS.has(w.toLowerCase()));
+  const list = words.length >= 3 ? words : cleaned.split(" ").filter(Boolean);
   let out = "";
-  for (const w of words.slice(0, 11)) {
-    if (out && out.length + 1 + w.length > 64) break;
+  for (const w of list.slice(0, 8)) {
+    if (out && out.length + 1 + w.length > 48) break;
     out = out ? `${out} ${w}` : w;
   }
-  return out || cleaned.slice(0, 64).trim();
+  return out || cleaned.slice(0, 48).trim();
 }
 
 function resolveOpenLink(rawLink, postText) {
   const base = (rawLink || "").split("#")[0].trim();
   if (!base) return "";
-  if (/(\/posts\/|\/permalink\/|story_fbid=|\/share\/p\/|\/search\/)/i.test(base)) {
+  if (/(\/posts\/|\/permalink\/|story_fbid=|\/share\/p\/)/i.test(base)) {
     return base;
   }
-  const m = base.match(/^https?:\/\/(?:www\.|web\.|m\.)?facebook\.com\/groups\/([^/?#]+)\/?(?:\?.*)?$/i);
+  // Nâng cấp cả link trang chủ nhóm lẫn link /search/?q=... cũ bị quá dài sang câu tìm kiếm gọn 5-7 từ chuẩn xác
+  const m = base.match(/^https?:\/\/(?:www\.|web\.|m\.)?facebook\.com\/groups\/([^/?#]+)(?:\/search)?\/?(?:\?.*)?$/i);
   if (m && !RESERVED_GROUP_SLUGS.has(m[1].toLowerCase())) {
     const q = buildGroupSearchQuery(postText);
     if (q) {

@@ -30,20 +30,29 @@
     return null;
   }
 
+  const SEARCH_FILLER_WORDS = new Set([
+    "ạ", "a", "nha", "nhé", "nhe", "nhỉ", "nhi", "ơi", "oi", "với", "voi", "huhu", "hic", "hicc", "mn", "mng",
+  ]);
+
   function buildGroupSearchQuery(text) {
-    const cleaned = (text || "")
-      .replace(/https?:\/\/\S+/gi, " ")
+    const raw = (text || "").replace(/https?:\/\/\S+/gi, " ").trim();
+    if (!raw) return "";
+    // Ưu tiên lấy đúng vế câu đầu tiên (trước dấu phẩy/chấm/xuống dòng) nếu đủ dài (>= 4 từ) để FB Group Search không bị rớt kết quả vì từ thừa/cắt dở
+    const firstClause = raw.split(/[\n.!?,;()]+/).map((s) => s.trim()).find((s) => s.length >= 12) || raw;
+    const source = firstClause.split(/\s+/).length >= 4 ? firstClause : raw;
+    const cleaned = source
       .replace(/[^\p{L}\p{N}\s]/gu, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (!cleaned) return "";
-    const words = cleaned.split(" ").filter(Boolean);
+    const words = cleaned.split(" ").filter((w) => w && !SEARCH_FILLER_WORDS.has(w.toLowerCase()));
+    const list = words.length >= 3 ? words : cleaned.split(" ").filter(Boolean);
     let out = "";
-    for (const w of words.slice(0, 11)) {
-      if (out && out.length + 1 + w.length > 64) break;
+    for (const w of list.slice(0, 8)) {
+      if (out && out.length + 1 + w.length > 48) break;
       out = out ? `${out} ${w}` : w;
     }
-    return out || cleaned.slice(0, 64).trim();
+    return out || cleaned.slice(0, 48).trim();
   }
 
   function normalizeForMatch(text) {
@@ -191,10 +200,9 @@
     const found = [];
     const curGid = currentGroupIdFromUrl();
     if (curGid) {
-      const h1 = document.querySelector('[role="main"] h1, h1');
-      const titleName = (h1?.innerText || document.title.replace(/^\(\d+\)\s*/, "").replace(/\s*\|\s*Facebook.*$/i, "")).trim();
-      if (titleName && titleName.length > 2 && titleName.toLowerCase() !== "facebook" && !titleName.includes("Bây giờ trong")) {
-        found.push({ id: curGid, name: titleName.split("\n")[0].trim() });
+      const titleName = getActiveGroupNameFromPage();
+      if (titleName && titleName.length > 2 && !titleName.includes("Bây giờ trong")) {
+        found.push({ id: curGid, name: titleName });
       }
     }
     if (location.pathname.startsWith("/groups/joins") || location.pathname.startsWith("/groups/feed")) {
@@ -385,6 +393,23 @@
 
   const UI_NOISE_RE = /^(Xem thêm|See more|Ẩn bớt|Xem bản dịch|See translation|Đáng chú ý|Phù hợp nhất|Bài viết mới|Tất cả cảm xúc|Thích|Bình luận|Chia sẻ|Viết bình luận.*|Theo dõi|Tham gia|Bài viết ẩn danh|\d+\s*(giây|phút|giờ|ngày|tuần|bình luận|lượt chia sẻ).*|Vừa xong)$/i;
 
+  const BAD_GROUP_HEADINGS = new Set([
+    "thông báo", "đoạn chat", "notifications", "chats", "chat", "menu", "facebook", "tìm kiếm", "search",
+  ]);
+
+  function getActiveGroupNameFromPage() {
+    const h1 = document.querySelector('[role="main"] h1');
+    const cand = (h1?.innerText || "").trim().split("\n")[0].trim();
+    if (cand && cand.length > 2 && !BAD_GROUP_HEADINGS.has(cand.toLowerCase())) {
+      return cand;
+    }
+    const titleName = document.title.replace(/^\(\d+\)\s*/, "").replace(/\s*\|\s*Facebook.*$/i, "").trim();
+    if (titleName && titleName.length > 2 && !BAD_GROUP_HEADINGS.has(titleName.toLowerCase())) {
+      return titleName;
+    }
+    return "";
+  }
+
   function extractCardDetails(card) {
     const pageGroupId = currentGroupIdFromUrl();
     let groupId = pageGroupId;
@@ -393,8 +418,7 @@
     let postUrl = null;
 
     if (pageGroupId) {
-      const h1 = document.querySelector('[role="main"] h1, h1');
-      if (h1) groupName = (h1.innerText || "").trim().split("\n")[0].trim();
+      groupName = getActiveGroupNameFromPage();
     }
 
     const allLinks = card.querySelectorAll("a[href]");
@@ -645,14 +669,19 @@
   async function runDeepCrawlUntil2Days(maxSteps = 55) {
     if (crawlRunning) return;
     crawlRunning = true;
-    const startUrl = location.href.split("#")[0];
+    const startGroupId = currentGroupIdFromUrl();
+    const startPath = location.pathname;
     let unchangedHeightCount = 0;
     let lastScrollHeight = 0;
 
     try {
-      await sleep(1800);
+      try {
+        if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+        window.scrollTo(0, 0);
+      } catch {}
+      await sleep(2200);
       for (let step = 0; step < maxSteps; step++) {
-        if (location.href.split("#")[0] !== startUrl) break;
+        if (startGroupId ? currentGroupIdFromUrl() !== startGroupId : location.pathname !== startPath) break;
 
         // Bước 1: Mở hết các nút "Xem thêm" và đánh thức link bài viết thật trước khi đọc
         const cardsBefore = findPostCards();
@@ -686,18 +715,27 @@
           }
         }
 
-        // Bước 4: Cuộn xuống để tải tiếp loạt bài tiếp theo
+        // Bước 4: Cuộn đồng bộ (KHÔNG dùng behavior:"smooth" vì Chrome đóng băng smooth-scroll ở tab chạy nền!)
         const curH = document.documentElement.scrollHeight;
-        if (curH <= lastScrollHeight + 20) {
-          unchangedHeightCount++;
-          if (unchangedHeightCount >= 4) break;
-        } else {
-          unchangedHeightCount = 0;
+        if (step >= 2 && cardsNow.length > 0) {
+          if (curH <= lastScrollHeight + 20) {
+            unchangedHeightCount++;
+            if (unchangedHeightCount >= 5) break;
+          } else {
+            unchangedHeightCount = 0;
+            lastScrollHeight = curH;
+          }
+        } else if (curH > lastScrollHeight) {
           lastScrollHeight = curH;
         }
 
-        window.scrollBy({ top: Math.max(700, Math.round(window.innerHeight * 0.88)), behavior: "smooth" });
-        await sleep(2000);
+        const dy = Math.max(850, Math.round(window.innerHeight * 0.95));
+        const beforeY = window.scrollY;
+        window.scrollBy(0, dy);
+        if (window.scrollY === beforeY) {
+          document.documentElement.scrollTop += dy;
+        }
+        await sleep(1800);
       }
       scanAll();
     } finally {

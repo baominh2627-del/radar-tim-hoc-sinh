@@ -91,11 +91,30 @@
     return /^(Bình luận|Phản hồi|Comment|Reply)/i.test(lbl);
   }
 
+  function decodeRelayPostId(rawId, expectedGroupId) {
+    if (typeof rawId !== "string" || rawId.length < 8 || rawId.length > 160) return null;
+    if (/^\d{8,24}$/.test(rawId)) return null;
+    if (!/^[A-Za-z0-9+/=_-]+$/.test(rawId)) return null;
+    try {
+      const b64 = rawId.replace(/-/g, "+").replace(/_/g, "/");
+      const decoded = atob(b64);
+      // Dạng "feedback:1432808428924307"
+      let m = decoded.match(/^feedback:(\d{8,24})$/);
+      if (m && (!expectedGroupId || m[1] !== expectedGroupId)) return m[1];
+      // Dạng "S:_I<group_or_user>:<post_id>" hoặc "...:<post_id>:..."
+      m = decoded.match(/^S:_I\d+:(\d{8,24})(?::|$)/);
+      if (m && (!expectedGroupId || m[1] !== expectedGroupId)) return m[1];
+      m = decoded.match(/group_post:(\d{8,24})/);
+      if (m && (!expectedGroupId || m[1] !== expectedGroupId)) return m[1];
+    } catch {}
+    return null;
+  }
+
   function scanObjectForPost(rootObj, expectedGroupId, state) {
     if (!rootObj || typeof rootObj !== "object") return;
     const queue = [{ obj: rootObj, depth: 0, inStoryContext: false }];
 
-    while (queue.length > 0 && state.visitedCount < 550) {
+    while (queue.length > 0 && state.visitedCount < 850) {
       const { obj, depth, inStoryContext } = queue.shift();
       if (!obj || typeof obj !== "object") continue;
       if (obj instanceof Node || obj === window || obj === document) continue;
@@ -162,6 +181,10 @@
             if (!expectedGroupId || v !== expectedGroupId) {
               state.postId = v;
             }
+          }
+          if (!state.postId && isStoryObj && k === "id") {
+            const decodedPid = decodeRelayPostId(v, expectedGroupId);
+            if (decodedPid) state.postId = decodedPid;
           }
         } else if (typeof v === "number") {
           if (!state.postId && isStoryObj && ID_KEYS.has(k)) {
@@ -249,7 +272,7 @@
       let steps = 0;
       let outerDomHops = 0;
 
-      while (fiber && steps < 36 && state.visitedCount < 550) {
+      while (fiber && steps < 40 && state.visitedCount < 850) {
         const sn = fiber.stateNode;
         if (sn instanceof Element && sn !== card && !card.contains(sn)) {
           const role = sn.getAttribute("role");
@@ -268,13 +291,14 @@
           if (state.bestUrl) return state.bestUrl;
         }
 
-        // Facebook Comet dùng Relay Hooks (useFragment) nên dữ liệu story/feedback đã giải mã nằm trong memoizedState
+        // Facebook Comet dùng Relay Hooks (useFragment + useMemo: memoizedState là mảng [value, deps] hoặc object)
         let hook = fiber.memoizedState;
         let hCount = 0;
-        while (hook && typeof hook === "object" && hCount < 10 && state.visitedCount < 550) {
+        while (hook && typeof hook === "object" && hCount < 16 && state.visitedCount < 850) {
           const hm = hook.memoizedState;
-          if (hm && typeof hm === "object" && !Array.isArray(hm)) {
-            scanObjectForPost(hm, expectedGroupId, state);
+          const val = Array.isArray(hm) ? hm[0] : hm;
+          if (val && typeof val === "object" && !Array.isArray(val)) {
+            scanObjectForPost(val, expectedGroupId, state);
             if (state.bestUrl) return state.bestUrl;
           }
           hook = hook.next;
