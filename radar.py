@@ -862,11 +862,25 @@ def main():
         khoi_dong_cong_extension(cfg, args.dry_run)
 
     phut = int(cfg.get("chu_ky_phut", 3))
+    last_cleanup = 0.0
+    cleanup_hours = float(cfg.get("firebase", {}).get("tu_xoa_gio", 48))
     while True:
         try:
             kiem_tra_gmail(cfg, args.dry_run)
         except Exception as e:
             log(f"Lỗi: {e}")
+
+        # Tự động dọn bài ở mục Đã bình luận / Bỏ qua quá 48 giờ (chạy lúc mới bật và mỗi 60 phút)
+        if not args.dry_run and "app" in cfg.get("kenh_thong_bao", ["app"]) and (time.time() - last_cleanup >= 3600):
+            try:
+                import firebase_app
+                n_del = firebase_app.don_bai_cu(cfg, gio=cleanup_hours)
+                last_cleanup = time.time()
+                if n_del:
+                    log(f"🧹 Đã tự động xóa {n_del} bài (Đã bình luận / Bỏ qua) quá {int(cleanup_hours)}h để tiết kiệm bộ nhớ")
+            except Exception as e:
+                log(f"Lỗi tự dọn bài cũ Firestore: {e}")
+
         if args.once:
             break
         time.sleep(phut * 60)

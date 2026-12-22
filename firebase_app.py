@@ -177,3 +177,52 @@ def gui(post, cfg):
             print(f"   FCM lỗi {sc}: {sraw[:200]}")
     print(f"   → đã lưu bài {doc_id}, push tới {sent}/{len(docs)} thiết bị")
     return True
+
+
+def _parse_fs_ts(val: str):
+    if not val:
+        return None
+    try:
+        dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def don_bai_cu(cfg, gio: float = 48.0) -> int:
+    """Tự động xóa các bài ở mục 'Đã bình luận' (done) và 'Bỏ qua' (skip) quá `gio` giờ."""
+    token, project = _get_token(cfg)
+    fs = f"https://firestore.googleapis.com/v1/projects/{project}/databases/(default)/documents"
+    now = datetime.now(timezone.utc)
+    cutoff_sec = float(gio) * 3600.0
+    deleted = 0
+    page_token = ""
+
+    while True:
+        url = f"{fs}/posts?pageSize=300"
+        if page_token:
+            url += "&pageToken=" + urllib.parse.quote(page_token)
+        code, data, raw = _http_json("GET", url, token)
+        if not (200 <= code < 300):
+            raise RuntimeError(f"Firestore GET posts lỗi {code}: {raw[:200]}")
+
+        for d in data.get("documents", []):
+            fields = d.get("fields", {})
+            st = fields.get("status", {}).get("stringValue", "new")
+            if st not in ("done", "skip"):
+                continue
+            ref_raw = (
+                fields.get("updatedAt", {}).get("timestampValue")
+                or fields.get("createdAt", {}).get("timestampValue")
+            )
+            dt = _parse_fs_ts(ref_raw)
+            if dt is not None and (now - dt).total_seconds() >= cutoff_sec:
+                dc, _, _ = _http_json("DELETE", f"https://firestore.googleapis.com/v1/{d['name']}", token)
+                if 200 <= dc < 300 or dc == 404:
+                    deleted += 1
+
+        page_token = data.get("nextPageToken") or ""
+        if not page_token:
+            break
+
+    return deleted

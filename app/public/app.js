@@ -3,7 +3,7 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, collection, query, orderBy, limit, onSnapshot, doc, updateDoc, setDoc, serverTimestamp,
+  getFirestore, collection, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getMessaging, getToken, onMessage, isSupported,
@@ -176,11 +176,29 @@ $("#btn-save-tpls").onclick = async () => {
 };
 
 // ---------------------------------------------------------------- dữ liệu bài viết
+const AUTO_DELETE_MS = 48 * 3600 * 1000;
+let lastAutoCleanupAt = 0;
+
+function cleanupOldProcessedPosts(list) {
+  const now = Date.now();
+  if (now - lastAutoCleanupAt < 10 * 60 * 1000) return;
+  lastAutoCleanupAt = now;
+  const expired = list.filter((p) => {
+    if (p.status !== "done" && p.status !== "skip") return false;
+    const refDate = p.updatedAt?.toDate?.() || p.createdAt?.toDate?.();
+    return refDate && now - refDate.getTime() >= AUTO_DELETE_MS;
+  });
+  for (const p of expired) {
+    deleteDoc(doc(db, "posts", p.id)).catch(() => {});
+  }
+}
+
 function listenPosts() {
   const q = query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(200));
   let first = true;
   unsub = onSnapshot(q, (snap) => {
     posts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    cleanupOldProcessedPosts(posts);
     if (!first) {
       const added = snap.docChanges().filter((c) => c.type === "added").length;
       if (added) toast(`🔔 Có ${added} bài mới!`);
