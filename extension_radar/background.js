@@ -244,7 +244,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     fetchWithTimeout(RADAR_INGEST, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: msg.items }),
+      body: JSON.stringify({ items: msg.items, force: !!msg.force }),
     }, 8000)
       .then((r) => r.json())
       .then(async (data) => {

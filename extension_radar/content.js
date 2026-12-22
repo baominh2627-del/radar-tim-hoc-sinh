@@ -178,10 +178,23 @@
   }
 
   function isInsideComment(el) {
+    if (!el || !(el instanceof Element)) return false;
     const art = el.closest('[role="article"]');
-    if (!art) return false;
-    const lbl = art.getAttribute("aria-label") || "";
-    return /^(Bình luận|Phản hồi|Comment|Reply)/i.test(lbl);
+    if (art) {
+      const lbl = art.getAttribute("aria-label") || "";
+      if (/^(Bình luận|Phản hồi|Comment|Reply)/i.test(lbl)) return true;
+      // Bài viết có bình luận lồng bên trong -> article con nằm trong article cha là bình luận!
+      if (art.parentElement && art.parentElement.closest('[role="article"]')) return true;
+    }
+    const ul = el.closest("ul");
+    if (ul && !ul.closest('[role="navigation"]')) {
+      const hasReply = Array.from(ul.querySelectorAll('div[role="button"], span')).some((x) => {
+        const t = (x.textContent || "").trim();
+        return t === "Trả lời" || t === "Reply";
+      });
+      if (hasReply) return true;
+    }
+    return false;
   }
 
   function isVisibleNode(el) {
@@ -331,31 +344,52 @@
   }
 
   // --------------------------------------------------- 4) Định vị chuẩn từng thẻ bài viết
+  // QUAN TRỌNG: Đếm theo TỪNG loại nút độc lập rồi lấy max (tuyệt đối không cộng dồn nút Bình luận + Chia sẻ + ô nhập bình luận của CÙNG 1 bài thành 2-3!)
   function countPostFooters(container) {
-    let count = 0;
-    const btns = container.querySelectorAll(
-      '[aria-label="Viết bình luận"], [aria-label="Để lại bình luận"], [aria-label="Leave a comment"], [aria-label*="Gửi nội dung này"], [aria-label*="Send this to friends"]'
-    );
-    for (const b of btns) {
-      if (!isInsideComment(b)) count++;
-    }
-    if (count > 0) return count;
-    container.querySelectorAll('div[role="button"], span').forEach((el) => {
-      if (el.children.length === 0 && !isInsideComment(el)) {
-        const t = (el.textContent || "").trim();
-        if (t === "Chia sẻ" || t === "Share") count++;
-      }
+    let nCommentBtn = 0;
+    container.querySelectorAll('[aria-label="Để lại bình luận"], [aria-label="Leave a comment"]').forEach((b) => {
+      if (!isInsideComment(b)) nCommentBtn++;
     });
-    return count;
+    let nShareBtn = 0;
+    container.querySelectorAll('[aria-label*="Gửi nội dung này"], [aria-label*="Send this to friends"]').forEach((b) => {
+      if (!isInsideComment(b)) nShareBtn++;
+    });
+    let nLikeBtn = 0;
+    container.querySelectorAll('[aria-label="Thích"], [aria-label="Like"], [aria-label="Bỏ thích"], [aria-label="Remove Like"]').forEach((b) => {
+      if (!isInsideComment(b) && !b.closest("ul")) nLikeBtn++;
+    });
+    const best = Math.max(nCommentBtn, nShareBtn, nLikeBtn);
+    if (best > 0) return best;
+
+    let nComposer = 0;
+    container.querySelectorAll('[aria-label="Viết bình luận"], [aria-label="Write a comment"], [aria-label^="Bình luận dưới tên"], [aria-label^="Comment as"]').forEach((b) => {
+      if (!isInsideComment(b)) nComposer++;
+    });
+    return nComposer;
   }
 
   function findPostCards() {
+    // Trang xem thẳng 1 bài viết (/groups/.../posts/<id>/ hoặc /permalink/...) -> bắt thẳng khối bài chính!
+    if (isExactPostPage()) {
+      const main = document.querySelector('[role="dialog"]') || document.querySelector('[role="main"]');
+      if (main) {
+        const outerArticles = Array.from(main.querySelectorAll('[role="article"]')).filter((a) => !isInsideComment(a) && a.offsetWidth >= 280 && a.offsetHeight >= 80);
+        if (outerArticles.length > 0) {
+          return outerArticles.filter((c) => !outerArticles.some((o) => o !== c && c.contains(o)));
+        }
+        // Fallback: chính khối [role="main"] khi trang chỉ hiển thị 1 bài duy nhất
+        if (main.offsetWidth >= 300 && main.offsetHeight >= 100) {
+          return [main];
+        }
+      }
+    }
+
     const roots = document.querySelectorAll('[role="dialog"], [role="main"]');
     const seeds = new Set();
 
     (roots.length ? roots : [document.body]).forEach((root) => {
       root.querySelectorAll(
-        'h2, h3, h4, [data-ad-comet-preview="message"], [data-ad-preview="message"], [aria-label="Viết bình luận"], [aria-label="Để lại bình luận"]'
+        'h2, h3, h4, [data-ad-comet-preview="message"], [data-ad-preview="message"], [aria-label="Viết bình luận"], [aria-label="Để lại bình luận"], [aria-label^="Bình luận dưới tên"], [aria-label="Thích"], [aria-label="Like"]'
       ).forEach((el) => {
         if (!isInsideComment(el) && !el.closest('[role="complementary"], [role="navigation"], [role="banner"]')) {
           seeds.add(el);
@@ -449,10 +483,28 @@
     if (!postUrl) {
       postUrl = resolvePermalinkViaBridge(card, groupId);
     }
+    if (!postUrl && isExactPostPage()) {
+      postUrl = extractPostUrlFromHref(location.href, groupId) || location.href.split("#")[0];
+    }
+
+    // Xác định ranh giới thanh Thích/Bình luận/ô nhập bình luận để KHÔNG BAO GIỜ đọc nhầm nội dung bình luận bên dưới!
+    let actionBarTop = Infinity;
+    card.querySelectorAll('form, [aria-label="Viết bình luận"], [aria-label="Để lại bình luận"], [aria-label^="Bình luận dưới tên"], [aria-label="Leave a comment"], [aria-label="Thích"], [aria-label="Like"]').forEach((el) => {
+      if (isInsideComment(el)) return;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top > 0 && r.top < actionBarTop) {
+        actionBarTop = r.top;
+      }
+    });
+    const isBelowActionBar = (el) => {
+      if (!isFinite(actionBarTop)) return false;
+      const r = el.getBoundingClientRect();
+      return r.top >= actionBarTop - 4;
+    };
 
     const headers = card.querySelectorAll("h2, h3, h4");
     for (const hd of headers) {
-      if (isInsideComment(hd)) continue;
+      if (isInsideComment(hd) || isBelowActionBar(hd)) continue;
       const ht = (hd.innerText || "").trim().split("\n")[0].trim();
       if (!ht) continue;
       if (!groupName && groupId && hd.querySelector(`a[href*="/groups/${groupId}"]`)) {
@@ -481,12 +533,12 @@
     };
 
     card.querySelectorAll('[data-ad-comet-preview="message"], [data-ad-preview="message"]').forEach((m) => {
-      if (!isInsideComment(m) && isVisibleNode(m)) addPiece(m.innerText);
+      if (!isInsideComment(m) && !isBelowActionBar(m) && isVisibleNode(m)) addPiece(m.innerText);
     });
 
     if (pieces.length === 0) {
       card.querySelectorAll('div[dir="auto"], blockquote').forEach((d) => {
-        if (isInsideComment(d)) return;
+        if (isInsideComment(d) || isBelowActionBar(d)) return;
         if (d.closest('h1, h2, h3, h4, [role="button"], form, ul, nav')) return;
         if (!isVisibleNode(d)) return;
         const childDir = Array.from(d.querySelectorAll('div[dir="auto"]')).some((c) => c !== d && isVisibleNode(c));
@@ -496,8 +548,17 @@
     }
 
     if (pieces.length === 0) {
+      card.querySelectorAll('span[dir="auto"]').forEach((sp) => {
+        if (isInsideComment(sp) || isBelowActionBar(sp)) return;
+        if (sp.closest('h1, h2, h3, h4, a, [role="button"], form, ul, nav')) return;
+        if (!isVisibleNode(sp)) return;
+        addPiece(sp.innerText);
+      });
+    }
+
+    if (pieces.length === 0) {
       card.querySelectorAll('div[role="img"][aria-label], div[style*="background-image"][aria-label]').forEach((bg) => {
-        if (!isInsideComment(bg) && bg.offsetHeight >= 140) {
+        if (!isInsideComment(bg) && !isBelowActionBar(bg) && bg.offsetHeight >= 140) {
           addPiece(bg.getAttribute("aria-label") || "");
         }
       });
@@ -636,7 +697,7 @@
     return { cards, pendingExpand };
   }
 
-  function scanAll() {
+  function scanAll(force = false) {
     discoverGroupsOnPage();
     const batch = [];
     collectBellNotifications(batch);
@@ -645,7 +706,7 @@
       scheduleScan(750);
     }
     if (batch.length > 0) {
-      chrome.runtime.sendMessage({ type: "RADAR_NOTIFS", items: batch }, (res) => {
+      chrome.runtime.sendMessage({ type: "RADAR_NOTIFS", items: batch, force }, (res) => {
         void chrome.runtime.lastError;
         const matched = res?.data?.matchedItems || [];
         for (const m of matched) {
@@ -1023,10 +1084,11 @@
   chrome.runtime.onMessage.addListener((msg, _s, sendResponse) => {
     if (msg?.type === "FORCE_SCAN") {
       seenKeys.clear();
-      if (location.pathname.startsWith("/groups/")) {
+      if (location.pathname.startsWith("/groups/") && !isExactPostPage() && !isGroupSearchPage()) {
+        scanAll(true);
         runDeepCrawlUntil2Days(40);
       } else {
-        scanAll();
+        scanAll(true);
       }
       sendResponse({ ok: true });
     }

@@ -331,6 +331,20 @@ _CO_ONLINE_RE = re.compile(
     r"(?<![a-z0-9])(?:online|onl|truc\s+tuyen|qua\s+zoom|qua\s+meet|google\s+meet|hoc\s+on\b|day\s+on\b)(?![a-z0-9])"
 )
 
+# Bài chấp nhận cả online lẫn offline ("onl hay off đều được", "online/offline", "off hoặc onl", "onl cũng được"...)
+_ONL_HAY_OFF_RE = re.compile(
+    r"(?<![a-z0-9])(?:"
+    r"(?:online|onl|truc\s+tuyen)\s*(?:hay|hoac|/|or|va|,|-)\s*(?:offline|off|truc\s+tiep|tai\s+nha|o\s+nha)"
+    r"|(?:offline|off|truc\s+tiep|tai\s+nha|o\s+nha)\s*(?:hay|hoac|/|or)\s*(?:online|onl|truc\s+tuyen)"
+    r"|(?:online|onl)\s+(?:cung\s+duoc|deu\s+duoc|cung\s+dc|deu\s+dc|cung\s+ok|deu\s+ok)"
+    r")(?![a-z0-9])"
+)
+
+_OFFLINE_ONLY_LOAI_TRU = {
+    "offline", "off", "hoc off", "day off", "truc tiep",
+    "day o nha", "hoc o nha", "day tai nha", "hoc tai nha", "tai nha", "den nha", "toi nha", "qua nha",
+}
+
 # Nếu bài KHÔNG ghi online mà ghi "ở / tại / gần / nhà + Tên Riêng Địa Danh" (vd: "ở Lý Phục Nam", "nhà Võ Thị Sáu") -> dạy offline
 _O_DIA_DANH_CASE_RE = re.compile(
     r"(?<![A-Za-zÀ-ỹ0-9])(?:ở|Ở|tại|Tại|gần|Gần|nhà|Nhà|khu|Khu)\s+"
@@ -416,7 +430,10 @@ def danh_gia_bai(text, cfg, subject="", age_hours=None, age_text=""):
         if m_dd:
             return False, f"ghi khu vực / quận huyện dạy offline ({m_dd.group(0).strip()})"
 
+    chap_nhan_onl = bool(_ONL_HAY_OFF_RE.search(norm))
     loai = co_tu_khoa(norm, f.get("tu_loai_tru", []))
+    if chap_nhan_onl and loai:
+        loai = [kw for kw in loai if bo_dau(kw).strip() not in _OFFLINE_ONLY_LOAI_TRU]
     if loai:
         return False, f"có từ loại trừ: {', '.join(loai)}"
 
@@ -625,7 +642,7 @@ def tach_thong_bao_fb(raw_text):
     return "Thông báo nhóm Facebook", joined
 
 
-def xu_ly_thong_bao_extension(items, cfg, dry_run=False):
+def xu_ly_thong_bao_extension(items, cfg, dry_run=False, force=False):
     moi, dat = 0, 0
     matched_items = []
     with _seen_lock:
@@ -650,7 +667,7 @@ def xu_ly_thong_bao_extension(items, cfg, dry_run=False):
             age_text = (it.get("ageText") or "").strip()
 
             uid = "fb:" + (clean_link if is_permalink else (it.get("key") or f"{subject}|{body[:120]}"))
-            if uid in seen_ids:
+            if not force and uid in seen_ids:
                 continue
             moi += 1
             ok, ly_do = danh_gia_bai(body, cfg, subject=subject, age_hours=age_hours, age_text=age_text)
@@ -747,7 +764,7 @@ def khoi_dong_cong_extension(cfg, dry_run=False):
                 n = int(self.headers.get("Content-Length", "0"))
                 payload = json.loads(self.rfile.read(n).decode("utf-8"))
                 fresh_cfg = load_json(CONFIG_PATH, cfg)
-                res = xu_ly_thong_bao_extension(payload.get("items", []), fresh_cfg, dry_run)
+                res = xu_ly_thong_bao_extension(payload.get("items", []), fresh_cfg, dry_run, force=bool(payload.get("force")))
                 self._json(200, {"ok": True, **res})
             except Exception as e:
                 log(f"Lỗi nhận từ Extension: {e}")
