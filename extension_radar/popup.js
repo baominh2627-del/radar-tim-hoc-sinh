@@ -15,11 +15,47 @@ function parseGroupFromTab(tab) {
   return null;
 }
 
+async function fetchLocalJson(path, ms = 3000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(`http://127.0.0.1:8765${path}`, { cache: "no-store", signal: ctrl.signal });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+function renderRecent(evs) {
+  const box = $("#recent");
+  if (!evs || !evs.length) return;
+  box.innerHTML = "";
+  for (const ev of evs.slice(0, 6)) {
+    const d = document.createElement("div");
+    d.className = "ev" + (ev.ok ? " hit" : "");
+    d.textContent = `${ev.ok ? "✅ ĐẠT" : "⏭"} [${ev.time}] ${ev.snippet || ev.group} — (${ev.reason})`;
+    box.appendChild(d);
+  }
+}
+
 async function refreshUI() {
-  chrome.runtime.sendMessage({ type: "RADAR_HEALTH" }, (res) => {
-    $("#status").textContent = res?.ok
-      ? "🟢 Đang kết nối radar.py chạy ngầm"
-      : "🔴 Chưa bật radar.py — hãy chạy chay_ngam_radar.vbs";
+  chrome.runtime.sendMessage({ type: "RADAR_HEALTH" }, async (res) => {
+    const swErr = chrome.runtime.lastError;
+    if (!swErr && res?.ok) {
+      $("#status").textContent = "🟢 Đang kết nối radar.py chạy ngầm";
+      return;
+    }
+    // Dự phòng: gọi thẳng http://127.0.0.1:8765/health từ popup phòng khi Service Worker vừa ngủ dậy
+    const direct = await fetchLocalJson("/health");
+    if (direct?.ok) {
+      $("#status").textContent = "🟢 Đang kết nối radar.py chạy ngầm";
+      chrome.runtime.sendMessage({ type: "RADAR_CONFIG_CHANGED" }, () => void chrome.runtime.lastError);
+    } else {
+      $("#status").textContent = "🔴 Chưa bật radar.py — hãy chạy chay_ngam_radar.vbs";
+    }
   });
 
   const st = await chrome.storage.local.get([
@@ -59,16 +95,15 @@ async function refreshUI() {
     addBtn.classList.add("hidden");
   }
 
-  chrome.runtime.sendMessage({ type: "RADAR_RECENT" }, (res) => {
-    const evs = res?.events || [];
-    const box = $("#recent");
-    if (!evs.length) return;
-    box.innerHTML = "";
-    for (const ev of evs.slice(0, 6)) {
-      const d = document.createElement("div");
-      d.className = "ev" + (ev.ok ? " hit" : "");
-      d.textContent = `${ev.ok ? "✅ ĐẠT" : "⏭"} [${ev.time}] ${ev.snippet || ev.group} — (${ev.reason})`;
-      box.appendChild(d);
+  chrome.runtime.sendMessage({ type: "RADAR_RECENT" }, async (res) => {
+    const swErr = chrome.runtime.lastError;
+    if (!swErr && res?.events?.length) {
+      renderRecent(res.events);
+      return;
+    }
+    const direct = await fetchLocalJson("/recent");
+    if (direct?.events?.length) {
+      renderRecent(direct.events);
     }
   });
 }

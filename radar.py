@@ -699,15 +699,31 @@ def xu_ly_thong_bao_extension(items, cfg, dry_run=False):
 def khoi_dong_cong_extension(cfg, dry_run=False):
     port = int(cfg.get("cong_extension", 8765))
 
+    class ReusableHTTPServer(ThreadingHTTPServer):
+        allow_reuse_address = True
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             return
+
+        def _cors_headers(self):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Access-Control-Request-Private-Network")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Cache-Control", "no-store")
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self._cors_headers()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def _json(self, code, obj):
             data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._cors_headers()
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -737,7 +753,7 @@ def khoi_dong_cong_extension(cfg, dry_run=False):
                 log(f"Lỗi nhận từ Extension: {e}")
                 self._json(500, {"ok": False, "error": str(e)})
 
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    srv = ReusableHTTPServer(("127.0.0.1", port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     log(f"🌐 Cổng nhận thông báo Chuông FB đã mở tại http://127.0.0.1:{port}/ingest")
 

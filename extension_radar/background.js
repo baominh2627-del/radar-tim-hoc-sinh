@@ -1,15 +1,14 @@
-// Background service worker v3:
+// Background service worker v3.5:
 // - Lưu danh sách nhóm đã biết (knownGroups) & danh sách nhóm tích chọn (selectedGroupIds)
-// - Chế độ 1 (rotate): dùng 1 tab ghim chạy nền, mỗi ~60s mở lần lượt từng Group đã tích ở chế độ Bài mới nhất (?sorting_setting=CHRONOLOGICAL&radar_watch=1)
-// - Chế độ 2 (manual): không tự chuyển trang, chỉ quét khi bạn tự xem Facebook
-// - Gửi bài quét được về radar.py (http://127.0.0.1:8765/ingest)
+// - Chế độ 1 (rotate): dùng 1 tab ghim chạy nền, xoay vòng qua từng Group đã tích ở chế độ Bài mới nhất
+// - Tự khôi phục alarm xoay vòng sau khi máy ngủ / Chrome cập nhật, chống kẹt fetch (timeout 4s)
+// - Tự dọn sạch tên nhóm bị dính chữ thông báo cũ ("Chưa đọc...", "Bây giờ trong...", "Thông báo", "Đoạn chat")
 
 const RADAR_INGEST = "http://127.0.0.1:8765/ingest";
 const RADAR_HEALTH = "http://127.0.0.1:8765/health";
 const RADAR_RECENT = "http://127.0.0.1:8765/recent";
 const ALARM_ROTATE = "radar-rotate-group";
 
-// Các nhóm gia sư thu thập sẵn từ lịch sử thông báo của bạn để có sẵn ngay khi mở
 const SEED_GROUPS = [
   { id: "280811807457314", name: "Tìm Gia Sư – Kết Nối Học Sinh & Giáo Viên" },
   { id: "453699015081222", name: "Gia sư Hà Nội" },
@@ -33,12 +32,43 @@ const DEFAULT_SELECTED = [
   "congdonggiasusinhvien"
 ];
 
+function isPollutedGroupName(name) {
+  if (!name) return true;
+  const s = name.trim();
+  if (s.length < 2 || s.length > 90) return true;
+  return /^(Chưa đọc|Unread|Bây giờ trong|Thông báo|Đoạn chat|Notifications|Chats|Facebook|Menu)/i.test(s) || s.includes("Bây giờ trong ");
+}
+
+function cleanGroupName(name, id) {
+  if (!name) return id;
+  let s = String(name).trim().split("\n")[0].trim();
+  // Nếu tên bị dính chuỗi thông báo cũ -> tách lấy tên nhóm sạch hoặc dùng ID tạm
+  const m = s.match(/Bây giờ trong\s+([^:]{2,70})/i);
+  if (m) return m[1].trim();
+  if (isPollutedGroupName(s)) return id;
+  return s;
+}
+
+async function fetchWithTimeout(url, opts = {}, ms = 4000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { cache: "no-store", ...opts, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function initDefaults() {
   const st = await chrome.storage.local.get(["knownGroups", "selectedGroupIds", "mode", "intervalSec"]);
   const map = new Map();
   for (const g of SEED_GROUPS) map.set(g.id, g);
   for (const g of st.knownGroups || []) {
-    if (g?.id) map.set(g.id, { id: g.id, name: g.name || map.get(g.id)?.name || g.id });
+    if (!g?.id) continue;
+    const cleaned = cleanGroupName(g.name, g.id);
+    const seed = map.get(g.id);
+    const chosen = cleaned !== g.id ? cleaned : (seed?.name || g.id);
+    map.set(g.id, { id: g.id, name: chosen });
   }
   const updates = { knownGroups: Array.from(map.values()) };
   if (!Array.isArray(st.selectedGroupIds)) {
@@ -64,9 +94,18 @@ async function syncAlarm() {
   }
 }
 
+async function ensureAlarm() {
+  const { mode = "rotate", selectedGroupIds = [] } = await chrome.storage.local.get(["mode", "selectedGroupIds"]);
+  if (mode !== "rotate" || !selectedGroupIds.length) return;
+  const existing = await chrome.alarms.get(ALARM_ROTATE);
+  if (!existing) {
+    await syncAlarm();
+  }
+}
+
 async function checkHealth() {
   try {
-    const r = await fetch(RADAR_HEALTH);
+    const r = await fetchWithTimeout(RADAR_HEALTH, {}, 3500);
     if (r.ok) {
       chrome.action.setBadgeBackgroundColor({ color: "#16a34a" });
       chrome.action.setBadgeText({ text: "ON" });
@@ -93,6 +132,7 @@ async function stepRotateGroup(forceOpen = false) {
   const idx = ((st.rotateIndex || 0) % ids.length + ids.length) % ids.length;
   const gid = ids[idx];
   const gInfo = (st.knownGroups || []).find((x) => x.id === gid);
+  const gLabel = cleanGroupName(gInfo?.name, gid);
   const targetUrl = `https://www.facebook.com/groups/${encodeURIComponent(gid)}/?sorting_setting=CHRONOLOGICAL&radar_watch=1`;
 
   let tab = null;
@@ -103,57 +143,75 @@ async function stepRotateGroup(forceOpen = false) {
       tab = null;
     }
   }
-  // Tìm tab radar_watch đang có sẵn nếu mất ID
   if (!tab) {
-    const existing = await chrome.tabs.query({ url: ["*://*.facebook.com/*radar_watch=1*"] });
-    if (existing.length > 0) tab = existing[0];
+    try {
+      const existing = await chrome.tabs.query({ url: ["*://*.facebook.com/*radar_watch=1*"] });
+      if (existing.length > 0) tab = existing[0];
+    } catch {}
   }
 
-  if (tab?.id) {
-    await chrome.tabs.update(tab.id, { url: targetUrl, pinned: true });
-  } else {
-    tab = await chrome.tabs.create({ url: targetUrl, active: false, pinned: true });
+  try {
+    if (tab?.id) {
+      await chrome.tabs.update(tab.id, { url: targetUrl, pinned: true });
+    } else {
+      tab = await chrome.tabs.create({ url: targetUrl, active: false, pinned: true });
+    }
+  } catch {
+    try {
+      tab = await chrome.tabs.create({ url: targetUrl, active: false, pinned: true });
+    } catch (err) {
+      return { ok: false, error: String(err) };
+    }
   }
 
   await chrome.storage.local.set({
     watcherTabId: tab.id,
     rotateIndex: (idx + 1) % ids.length,
-    currentWatchGroup: gInfo?.name || gid,
+    currentWatchGroup: gLabel,
     lastRotateAt: new Date().toLocaleTimeString("vi-VN"),
   });
-  return { ok: true, groupId: gid, groupName: gInfo?.name || gid };
+  return { ok: true, groupId: gid, groupName: gLabel };
 }
 
 chrome.runtime.onInstalled.addListener(() => initDefaults());
 chrome.runtime.onStartup.addListener(() => initDefaults());
 
+// Đảm bảo alarm luôn tồn tại mỗi khi Service Worker thức dậy sau khi máy ngủ hoặc Chrome cập nhật
+ensureAlarm().catch(() => {});
+
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_ROTATE) {
-    stepRotateGroup(false);
+    stepRotateGroup(false).catch(() => {});
   }
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === "RADAR_HEALTH") {
-    checkHealth().then((ok) => sendResponse({ ok }));
+    Promise.all([checkHealth(), ensureAlarm()])
+      .then(([ok]) => sendResponse({ ok }))
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
 
   if (msg?.type === "RADAR_RECENT") {
-    fetch(RADAR_RECENT)
+    fetchWithTimeout(RADAR_RECENT, {}, 4000)
       .then((r) => r.json())
       .then((d) => sendResponse(d))
-      .catch(() => sendResponse({ ok: false, events: [], templates: {} }));
+      .catch((err) => sendResponse({ ok: false, events: [], templates: {}, error: String(err) }));
     return true;
   }
 
   if (msg?.type === "RADAR_CONFIG_CHANGED") {
-    syncAlarm().then(() => sendResponse({ ok: true }));
+    syncAlarm()
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
 
   if (msg?.type === "RADAR_STEP_NOW") {
-    stepRotateGroup(true).then((res) => sendResponse(res));
+    stepRotateGroup(true)
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
 
@@ -161,31 +219,33 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     chrome.storage.local.get(["knownGroups"]).then(async (st) => {
       const map = new Map();
       for (const g of st.knownGroups || []) {
-        if (g?.id) map.set(g.id, g);
+        if (g?.id) map.set(g.id, { id: g.id, name: cleanGroupName(g.name, g.id) });
       }
       let added = 0;
       for (const g of msg.groups) {
         if (!g?.id) continue;
+        const incoming = cleanGroupName(g.name, g.id);
         const prev = map.get(g.id);
-        const betterName =
-          g.name && g.name !== g.id && (!prev?.name || prev.name === prev.id || g.name.length > prev.name.length)
-            ? g.name
-            : prev?.name || g.name || g.id;
+        const prevName = prev ? cleanGroupName(prev.name, g.id) : "";
+        let betterName = prevName || incoming || g.id;
+        if (incoming && incoming !== g.id && (!prevName || prevName === g.id || isPollutedGroupName(prev?.name))) {
+          betterName = incoming;
+        }
         if (!prev) added++;
         map.set(g.id, { id: g.id, name: betterName });
       }
       await chrome.storage.local.set({ knownGroups: Array.from(map.values()) });
       sendResponse({ ok: true, total: map.size, added });
-    });
+    }).catch((err) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
 
   if (msg?.type === "RADAR_NOTIFS" && Array.isArray(msg.items) && msg.items.length) {
-    fetch(RADAR_INGEST, {
+    fetchWithTimeout(RADAR_INGEST, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ items: msg.items }),
-    })
+    }, 8000)
       .then((r) => r.json())
       .then(async (data) => {
         chrome.action.setBadgeBackgroundColor({ color: "#16a34a" });
