@@ -59,11 +59,12 @@ async function refreshUI() {
   });
 
   const st = await chrome.storage.local.get([
-    "mode", "intervalSec", "selectedGroupIds", "knownGroups", "currentWatchGroup", "lastRotateAt"
+    "mode", "intervalSec", "selectedGroupIds", "knownGroups", "currentWatchGroup", "lastRotateAt", "useWindow"
   ]);
   const selected = new Set(st.selectedGroupIds || []);
   $("#mode").value = st.mode || "rotate";
   $("#interval").value = String(st.intervalSec || 60);
+  if ($("#use-window")) $("#use-window").checked = !!st.useWindow;
   $("#row-interval").style.display = ($("#mode").value === "rotate") ? "flex" : "none";
   $("#grp-count").textContent = selected.size;
   $("#watch-info").textContent = st.currentWatchGroup
@@ -118,6 +119,13 @@ $("#interval").onchange = async (e) => {
   await chrome.storage.local.set({ intervalSec: Number(e.target.value) });
   chrome.runtime.sendMessage({ type: "RADAR_CONFIG_CHANGED" });
 };
+
+if ($("#use-window")) {
+  $("#use-window").onchange = async (e) => {
+    await chrome.storage.local.set({ useWindow: e.target.checked, watcherTabId: null, watcherWindowId: null });
+    chrome.runtime.sendMessage({ type: "RADAR_CONFIG_CHANGED" });
+  };
+}
 
 $("#open-groups").onclick = () => chrome.runtime.openOptionsPage();
 

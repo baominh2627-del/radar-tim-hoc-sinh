@@ -697,8 +697,65 @@
     return { cards, pendingExpand };
   }
 
+  // Nhận bài viết trực tiếp từ feed_reader.js (đọc <script data-sjs> & /api/graphql/ kể cả khi tab ẩn!)
+  let pendingForceSjs = false;
+  window.addEventListener("message", (ev) => {
+    if (ev.source !== window || ev.origin !== location.origin) return;
+    const data = ev.data;
+    if (!data || data.type !== "RADAR_SJS_STORIES" || !Array.isArray(data.stories)) return;
+    if (isGroupSearchPage()) return;
+    if (!location.pathname.startsWith("/groups") && location.pathname !== "/") return;
+
+    const pageGname = getActiveGroupNameFromPage();
+    const pageGid = currentGroupIdFromUrl();
+    const batch = [];
+    for (const s of data.stories) {
+      const body = (s?.body || "").trim();
+      if (body.length < 6) continue;
+      const href = (s.href || "").trim() || (pageGid ? `https://www.facebook.com/groups/${pageGid}/?sorting_setting=CHRONOLOGICAL` : location.href.split("#")[0]);
+      const hasExact = /\/(?:posts|permalink)\/|story_fbid=|\/share\/p\//.test(href);
+      const groupName = (s.groupName && !BAD_GROUP_HEADINGS.has(s.groupName.toLowerCase())) ? s.groupName : (pageGname || "Nhóm Facebook");
+      const author = (s.author || "").trim();
+      const normBody = body.replace(/\s+/g, " ").trim();
+      const key = hasExact ? ("post:" + href) : ("sjs:" + simpleHash(`${groupName}|${author}|${normBody.slice(0, 140)}`));
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      batch.push({
+        source: "sjs",
+        key,
+        href,
+        groupName,
+        author,
+        body,
+        ageHours: typeof s.ageHours === "number" ? s.ageHours : null,
+        ageText: s.ageText || "",
+        text: `Bây giờ trong ${groupName}: ${body}`,
+      });
+    }
+    if (batch.length > 0) {
+      const useForce = pendingForceSjs;
+      pendingForceSjs = false;
+      chrome.runtime.sendMessage({ type: "RADAR_NOTIFS", items: batch, force: useForce }, (res) => {
+        void chrome.runtime.lastError;
+        const matched = res?.data?.matchedItems || [];
+        for (const m of matched) {
+          const card = cardByKey.get(m.key);
+          if (card) highlightMatchedCard(card, m.reason, m.comment);
+        }
+      });
+    }
+  });
+
+  function requestSjsStories(force = false) {
+    if (force) pendingForceSjs = true;
+    try {
+      document.dispatchEvent(new Event("radar-request-sjs-stories"));
+    } catch {}
+  }
+
   function scanAll(force = false) {
     discoverGroupsOnPage();
+    requestSjsStories(force);
     const batch = [];
     collectBellNotifications(batch);
     const { pendingExpand } = collectFeedPosts(batch);

@@ -124,6 +124,8 @@ async function stepRotateGroup(forceOpen = false) {
     "knownGroups",
     "rotateIndex",
     "watcherTabId",
+    "watcherWindowId",
+    "useWindow",
   ]);
   if (!forceOpen && st.mode !== "rotate") return { ok: false, reason: "manual_mode" };
   const ids = st.selectedGroupIds || [];
@@ -136,6 +138,7 @@ async function stepRotateGroup(forceOpen = false) {
   const targetUrl = `https://www.facebook.com/groups/${encodeURIComponent(gid)}/?sorting_setting=CHRONOLOGICAL&radar_watch=1`;
 
   let tab = null;
+  let winId = st.watcherWindowId || null;
   if (st.watcherTabId) {
     try {
       tab = await chrome.tabs.get(st.watcherTabId);
@@ -151,7 +154,30 @@ async function stepRotateGroup(forceOpen = false) {
   }
 
   try {
-    if (tab?.id) {
+    if (st.useWindow) {
+      let winValid = false;
+      if (tab?.windowId && winId && tab.windowId === winId) {
+        try {
+          await chrome.windows.get(winId);
+          winValid = true;
+        } catch {
+          winValid = false;
+        }
+      }
+      if (winValid && tab?.id) {
+        await chrome.tabs.update(tab.id, { url: targetUrl, active: true });
+      } else {
+        const win = await chrome.windows.create({
+          url: targetUrl,
+          type: "popup",
+          width: 520,
+          height: 760,
+          focused: false,
+        });
+        winId = win.id;
+        tab = win.tabs?.[0] || null;
+      }
+    } else if (tab?.id) {
       await chrome.tabs.update(tab.id, { url: targetUrl, pinned: true });
     } else {
       tab = await chrome.tabs.create({ url: targetUrl, active: false, pinned: true });
@@ -165,7 +191,8 @@ async function stepRotateGroup(forceOpen = false) {
   }
 
   await chrome.storage.local.set({
-    watcherTabId: tab.id,
+    watcherTabId: tab?.id || null,
+    watcherWindowId: st.useWindow ? winId : null,
     rotateIndex: (idx + 1) % ids.length,
     currentWatchGroup: gLabel,
     lastRotateAt: new Date().toLocaleTimeString("vi-VN"),
