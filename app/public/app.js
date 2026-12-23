@@ -347,3 +347,12 @@ navigator.serviceWorker?.addEventListener("message", (e) => {
     render();
   }
 });
+
+// Tự kiểm tra cập nhật Service Worker mỗi khi mở lại app
+let lastSwCheckAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && swReg && Date.now() - lastSwCheckAt > 10 * 60 * 1000) {
+    lastSwCheckAt = Date.now();
+    swReg.update().catch(() => {});
+  }
+});
