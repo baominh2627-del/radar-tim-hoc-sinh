@@ -141,17 +141,24 @@ header {
 }
 .tab {
   flex: 1;
-  padding: 9px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 10px;
   border-radius: 999px;
   border: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: all .18s ease;
 }
 .tab:hover { color: var(--text); }
+.tab:focus:not(:focus-visible) { outline: none; }
+.tab:focus-visible { outline: 2px solid var(--gemini-blue); outline-offset: 1px; }
 .tab.active {
   background: var(--surface);
   color: var(--text);
@@ -164,12 +171,15 @@ header {
   min-width: 22px;
   height: 20px;
   padding: 0 7px;
-  margin-left: 4px;
   border-radius: 999px;
   background: var(--gemini-grad);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
+}
+@media (max-width: 480px) {
+  .tab { padding: 8px 6px; font-size: 13px; gap: 4px; }
+  .badge { min-width: 19px; height: 18px; padding: 0 5px; font-size: 11px; }
 }
 
 .hint {

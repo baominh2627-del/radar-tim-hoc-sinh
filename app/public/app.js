@@ -250,6 +250,8 @@ document.querySelectorAll(".tab").forEach((b) => {
 function render() {
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === currentTab));
   $("#count-new").textContent = posts.filter((p) => (p.status || "new") === "new").length;
+  $("#count-done").textContent = posts.filter((p) => p.status === "done").length;
+  $("#count-skip").textContent = posts.filter((p) => p.status === "skip").length;
 
   const list = $("#list");
   list.innerHTML = "";
