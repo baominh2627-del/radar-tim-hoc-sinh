@@ -3,25 +3,127 @@
 <head>
   <meta charset="utf-8" />
   <style>
-    body { width: 340px; margin: 0; padding: 12px; background: #0f172a; color: #e2e8f0; font: 13px/1.45 system-ui, sans-serif; }
-    h3 { margin: 0 0 6px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
-    .status { padding: 7px 9px; border-radius: 8px; background: #1e293b; margin-bottom: 8px; font-size: 12.5px; }
-    .box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 9px; margin-bottom: 8px; }
+    :root {
+      --bg: #F8FAFD;
+      --card: #FFFFFF;
+      --soft: #F0F4F9;
+      --line: #DCE4F2;
+      --text: #1F1F1F;
+      --muted: #5F6368;
+      --grad: linear-gradient(135deg, #088DF9 0%, #4285F4 52%, #9273CE 100%);
+    }
+    * { box-sizing: border-box; }
+    body {
+      width: 356px;
+      margin: 0;
+      padding: 13px;
+      background:
+        radial-gradient(280px 120px at 8% -5%, rgba(8, 141, 249, .10), transparent 65%),
+        radial-gradient(260px 120px at 95% 0%, rgba(146, 115, 206, .11), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font: 13px/1.45 "Google Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .brand-left { display: flex; align-items: center; gap: 8px; }
+    .brand-logo { height: 28px; width: auto; display: block; object-fit: contain; }
+    .brand-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(8, 141, 249, .10), rgba(146, 115, 206, .14));
+      border: 1px solid rgba(66, 133, 244, .22);
+      color: #1A56DB;
+      font-weight: 700;
+      font-size: 11.5px;
+    }
+    .status {
+      padding: 8px 11px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      margin-bottom: 9px;
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+    }
+    .box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 10px 11px;
+      margin-bottom: 9px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+    }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; }
-    select { background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 4px 6px; font: inherit; }
-    button { width: 100%; padding: 8px 10px; margin-top: 5px; border-radius: 8px; border: 1px solid #334155; background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-    button.sec { background: #1e293b; font-weight: 500; }
-    button.ok { background: #16a34a; border-color: #16a34a; }
-    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .recent { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
-    .ev { padding: 5px 7px; border-radius: 7px; background: #0f172a; border-left: 3px solid #475569; font-size: 11.5px; }
-    .ev.hit { border-left-color: #22c55e; background: #052e1688; }
-    .muted { color: #94a3b8; font-size: 11.5px; }
+    select {
+      background: var(--soft);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 5px 8px;
+      font: inherit;
+      font-weight: 500;
+    }
+    select:focus { outline: none; border-color: #4285F4; background: #fff; }
+    button {
+      width: 100%;
+      padding: 9px 12px;
+      margin-top: 6px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--grad);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(66, 133, 244, .24);
+      transition: filter .15s ease, transform .15s ease;
+    }
+    button:hover { filter: brightness(1.06); }
+    button.sec {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--line);
+      font-weight: 600;
+      box-shadow: none;
+    }
+    button.sec:hover { background: var(--soft); border-color: #B9CCF0; }
+    button.ok {
+      background: #E6F4EA;
+      color: #137333;
+      border: 1px solid #CEEAD6;
+      box-shadow: none;
+    }
+    button.ok:hover { background: #D7EFE0; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .recent { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
+    .ev {
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: var(--soft);
+      border-left: 3px solid #94A3B8;
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .ev.hit { border-left-color: #4285F4; background: #EDF4FF; color: #1E3A8A; }
+    .muted { color: var(--muted); font-size: 11.5px; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <h3>📡 Radar Tìm Học Sinh v3</h3>
+  <div class="brand-bar">
+    <div class="brand-left">
+      <img class="brand-logo" src="icons/bm-study-logo.png" alt="BM STUDY" />
+    </div>
+    <span class="brand-pill">✦ Radar HS</span>
+  </div>
+
   <div id="status" class="status">Đang kiểm tra kết nối...</div>
 
   <div class="box">
@@ -43,7 +145,7 @@
       </select>
     </div>
     <label class="row" style="cursor:pointer; justify-content:flex-start; gap:7px; font-size:12px;">
-      <input type="checkbox" id="use-window" style="accent-color:#2563eb;" />
+      <input type="checkbox" id="use-window" style="accent-color:#4285F4;" />
       <span>🪟 Mở cửa sổ canh riêng (cuộn sâu 2 ngày)</span>
     </label>
     <div id="watch-info" class="muted"></div>
@@ -56,10 +158,10 @@
     <button id="step-now" class="sec">⏭ Chuyển nhóm ngay</button>
     <button id="scan-now" class="sec">🔍 Quét trang này</button>
   </div>
-  <button id="open-app" class="sec">📱 Mở App Radar HS (Web/PC)</button>
+  <button id="open-app" class="sec">✨ Mở App Radar HS (Web/PC)</button>
 
-  <div class="box" style="margin-top:8px; margin-bottom:0;">
-    <div style="font-weight:600; font-size:12px;">📋 Nhật ký đọc bài vừa xong:</div>
+  <div class="box" style="margin-top:9px; margin-bottom:0;">
+    <div style="font-weight:700; font-size:12px; color:#1F1F1F;">📋 Nhật ký đọc bài vừa xong:</div>
     <div id="recent" class="recent"><span class="muted">Chưa có bài mới trong phiên này.</span></div>
   </div>
 

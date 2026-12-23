@@ -627,20 +627,23 @@
   function highlightMatchedCard(card, reason, comment) {
     if (card.dataset.radarHighlighted) return;
     card.dataset.radarHighlighted = "1";
-    card.style.outline = "3px solid #22c55e";
-    card.style.borderRadius = "12px";
+    card.style.outline = "3px solid #4285F4";
+    card.style.borderRadius = "16px";
 
     const bar = document.createElement("div");
     bar.style.cssText =
-      "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;margin:6px 0;" +
-      "background:#052e16;color:#bbf7d0;border:1px solid #22c55e;border-radius:10px;font:13px/1.4 system-ui,sans-serif;z-index:9;";
+      "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;margin:6px 0;" +
+      "background:#F0F4F9;color:#1F1F1F;border:1px solid #4285F4;border-radius:14px;" +
+      "box-shadow:0 2px 10px rgba(66,133,244,.14);font:600 13px/1.4 'Google Sans',system-ui,sans-serif;z-index:9;";
     const lbl = document.createElement("span");
-    lbl.textContent = `🎯 ĐÚNG MỤC TIÊU (${reason})`;
+    lbl.textContent = `✦ BM STUDY · ĐÚNG MỤC TIÊU (${reason})`;
+    lbl.style.color = "#1A56DB";
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = "📋 Copy bình luận mẫu";
     btn.style.cssText =
-      "padding:5px 10px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;";
+      "padding:6px 12px;border-radius:999px;border:0;background:linear-gradient(135deg,#088DF9,#4285F4,#9273CE);" +
+      "color:#fff;font-weight:600;cursor:pointer;white-space:nowrap;";
     btn.onclick = async (e) => {
       e.stopPropagation();
       try {
@@ -981,17 +984,17 @@
     for (const c of candidates) {
       if (cardMatchesSnippet(c, snippet)) {
         expandSeeMoreInCard(c);
-        c.style.outline = "4px solid #3b82f6";
-        c.style.borderRadius = "12px";
+        c.style.outline = "3px solid #4285F4";
+        c.style.borderRadius = "16px";
         c.scrollIntoView({ behavior: "smooth", block: "center" });
         if (!c.querySelector(".radar-opened-tag")) {
           const tag = document.createElement("div");
           tag.className = "radar-opened-tag";
           tag.textContent = searchPage
-            ? "🎯 ĐÚNG BÀI ĐĂNG TỪ RADAR HS — BẤM VÀO BÀI (HOẶC Ô BÌNH LUẬN) RỒI NHẤN CTRL + V"
-            : "🎯 BÀI ĐĂNG BẠN VỪA MỞ TỪ RADAR HS — BẤM VÀO Ô BÌNH LUẬN BÊN DƯỚI RỒI NHẤN CTRL + V";
+            ? "✦ BM STUDY · ĐÚNG BÀI ĐĂNG TỪ RADAR HS — BẤM VÀO BÀI (HOẶC Ô BÌNH LUẬN) RỒI NHẤN CTRL + V"
+            : "✦ BM STUDY · BÀI ĐĂNG BẠN VỪA MỞ TỪ RADAR HS — BẤM VÀO Ô BÌNH LUẬN BÊN DƯỚI RỒI NHẤN CTRL + V";
           tag.style.cssText =
-            "padding:8px 12px;background:#1d4ed8;color:#fff;font:600 13px system-ui,sans-serif;border-radius:10px;margin-bottom:6px;";
+            "padding:9px 13px;background:linear-gradient(135deg,#088DF9,#4285F4,#9273CE);color:#fff;font:600 13px 'Google Sans',system-ui,sans-serif;border-radius:12px;margin-bottom:6px;";
           c.prepend(tag);
         }
         setFloatingLocatorStatus("🎯 Đã tìm thấy & cuộn tới đúng bài!", null);
@@ -1056,30 +1059,34 @@
     const old = document.getElementById("radar-draft-floating");
     if (old) old.remove();
 
+    const logoUrl = chrome.runtime.getURL("icons/bm-study-logo.png");
     const box = document.createElement("div");
     box.id = "radar-draft-floating";
     box.style.cssText =
-      "position:fixed;right:18px;bottom:18px;width:340px;max-width:92vw;z-index:2147483647;" +
-      "background:#0f172a;color:#e2e8f0;border:2px solid #2563eb;border-radius:14px;padding:12px;" +
-      "box-shadow:0 12px 32px rgba(0,0,0,.55);font:13.5px/1.45 system-ui,sans-serif;";
+      "position:fixed;right:18px;bottom:18px;width:356px;max-width:92vw;z-index:2147483647;" +
+      "background:#FFFFFF;color:#1F1F1F;border:1px solid #DCE4F2;border-top:4px solid #4285F4;border-radius:20px;padding:14px;" +
+      "box-shadow:0 12px 34px rgba(15,23,42,.16),0 2px 10px rgba(66,133,244,.12);font:13.5px/1.45 'Google Sans',system-ui,sans-serif;";
 
     box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <strong style="color:#93c5fd;">💬 Bình luận soạn sẵn (Radar HS)</strong>
-        <button id="rd-close" style="background:none;border:0;color:#94a3b8;font-size:16px;cursor:pointer;">✕</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img src="${logoUrl}" alt="BM STUDY" style="height:22px;width:auto;display:block;" />
+          <span style="padding:2px 8px;border-radius:999px;background:#EDF4FF;color:#1A56DB;font-weight:700;font-size:11.5px;">✦ Bình luận sẵn</span>
+        </div>
+        <button id="rd-close" style="background:#F0F4F9;border:0;color:#5F6368;width:26px;height:26px;border-radius:999px;font-size:14px;cursor:pointer;">✕</button>
       </div>
-      <div id="rd-loc-status" style="display:none;color:#fde68a;font-size:12px;margin-bottom:6px;"></div>
-      <button id="rd-loc-action" type="button" style="display:none;width:100%;margin-bottom:7px;padding:6px 8px;border-radius:8px;border:1px solid #38bdf8;background:#0c4a6e;color:#e0f2fe;font-weight:600;font-size:12px;cursor:pointer;"></button>
-      <div id="rd-chips" style="display:flex;gap:6px;margin-bottom:6px;">
-        <button data-m="toan" style="flex:1;padding:4px;border-radius:7px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:12px;">📘 Toán</button>
-        <button data-m="ly" style="flex:1;padding:4px;border-radius:7px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:12px;">⚡ Lý</button>
-        <button data-m="hoa" style="flex:1;padding:4px;border-radius:7px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:12px;">🧪 Hóa</button>
+      <div id="rd-loc-status" style="display:none;color:#1A56DB;font-size:12px;font-weight:600;margin-bottom:6px;"></div>
+      <button id="rd-loc-action" type="button" style="display:none;width:100%;margin-bottom:8px;padding:7px 10px;border-radius:999px;border:1px solid #C8DDFC;background:#EDF4FF;color:#1A56DB;font-weight:600;font-size:12px;cursor:pointer;"></button>
+      <div id="rd-chips" style="display:flex;gap:6px;margin-bottom:8px;">
+        <button data-m="toan" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">📘 Toán</button>
+        <button data-m="ly" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">⚡ Lý</button>
+        <button data-m="hoa" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">🧪 Hóa</button>
       </div>
-      <textarea id="rd-ta" rows="5" style="width:100%;box-sizing:border-box;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:8px;padding:8px;font:inherit;resize:vertical;"></textarea>
-      <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
-        <button id="rd-copy" style="flex:1;padding:8px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">📋 Copy bình luận</button>
+      <textarea id="rd-ta" rows="5" style="width:100%;box-sizing:border-box;background:#F8FAFD;color:#1F1F1F;border:1px solid #DCE4F2;border-radius:12px;padding:9px;font:inherit;resize:vertical;"></textarea>
+      <div style="display:flex;gap:8px;margin-top:9px;align-items:center;">
+        <button id="rd-copy" style="flex:1;padding:9px;border-radius:999px;border:0;background:linear-gradient(135deg,#088DF9 0%,#4285F4 52%,#9273CE 100%);color:#fff;font-weight:600;cursor:pointer;box-shadow:0 2px 10px rgba(66,133,244,.28);">📋 Copy bình luận</button>
       </div>
-      <div id="rd-msg" style="color:#86efac;font-size:12px;margin-top:5px;">Đã copy sẵn — bấm ô bình luận FB rồi nhấn Ctrl + V!</div>
+      <div id="rd-msg" style="color:#137333;font-size:12px;font-weight:500;margin-top:6px;">Đã copy sẵn — bấm ô bình luận FB rồi nhấn Ctrl + V!</div>
     `;
     document.body.appendChild(box);
 

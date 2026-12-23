@@ -3,53 +3,63 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Radar Tìm Học Sinh</title>
-  <meta name="theme-color" content="#2563eb" />
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" href="/icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <title>BM STUDY · Radar Tìm Học Sinh</title>
+  <meta name="theme-color" content="#F8FAFD" />
+  <link rel="manifest" href="/manifest.webmanifest?v=gemini" />
+  <link rel="icon" href="/icons/icon-192.png?v=gemini" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png?v=gemini" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/style.css?v=gemini" />
   <script src="/firebase-config.js"></script>
 </head>
 <body>
   <!-- Màn hình đăng nhập -->
   <section id="login" class="center hidden">
-    <img src="/icons/icon-192.png" alt="" width="96" height="96" />
-    <h1>Radar Tìm Học Sinh</h1>
-    <p class="muted">Bài tìm gia sư Toán · Lý · Hóa mới nhất</p>
-    <button id="btn-login" class="btn primary">Đăng nhập bằng Google</button>
-    <p id="login-error" class="error"></p>
+    <div class="login-card">
+      <img class="login-logo" src="/icons/bm-study-logo.png" alt="BM STUDY" />
+      <h1><span class="gemini-text">Radar Tìm Học Sinh</span></h1>
+      <p class="muted">Bài tìm gia sư Toán · Lý · Hóa mới nhất dành riêng cho BM STUDY</p>
+      <button id="btn-login" class="btn primary pill-lg">✨ Đăng nhập bằng Google</button>
+      <p id="login-error" class="error"></p>
+    </div>
   </section>
 
   <!-- App chính -->
   <section id="main" class="hidden">
     <header>
-      <div class="title">📡 Radar HS</div>
-      <div class="header-actions">
-        <button id="btn-notify" class="btn small">🔔 Bật thông báo</button>
-        <button id="btn-logout" class="btn small ghost" title="Đăng xuất">⎋</button>
+      <div class="header-inner">
+        <div class="title">
+          <img class="brand-logo" src="/icons/bm-study-logo.png" alt="BM STUDY" />
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-pill">✦ Radar HS</span>
+        </div>
+        <div class="header-actions">
+          <button id="btn-notify" class="btn small">🔔 Bật thông báo</button>
+          <button id="btn-logout" class="btn small ghost" title="Đăng xuất">⎋</button>
+        </div>
       </div>
     </header>
 
-    <nav class="tabs">
-      <button data-tab="new" class="tab active">Mới <span id="count-new" class="badge">0</span></button>
-      <button data-tab="done" class="tab">Đã bình luận</button>
-      <button data-tab="skip" class="tab">Bỏ qua</button>
-    </nav>
+    <div class="tabs-wrap">
+      <nav class="tabs">
+        <button data-tab="new" class="tab active">Mới <span id="count-new" class="badge">0</span></button>
+        <button data-tab="done" class="tab">Đã bình luận</button>
+        <button data-tab="skip" class="tab">Bỏ qua</button>
+      </nav>
+    </div>
 
     <div id="ios-hint" class="hint hidden">
       📱 iPhone: bấm <b>Chia sẻ</b> → <b>Thêm vào MH chính</b>, mở app từ màn hình chính rồi bấm <b>Bật thông báo</b>.
     </div>
 
     <main id="list"></main>
-    <p id="empty" class="muted center-text hidden">Chưa có bài nào ở mục này.</p>
+    <p id="empty" class="muted center-text hidden">✨ Chưa có bài nào ở mục này.</p>
 
     <!-- Kho mẫu bình luận nhanh ngay bên dưới -->
     <section class="templates-section">
       <div class="templates-head">
-        <h2>📌 Mẫu bình luận nhanh (bấm là sao chép)</h2>
-        <button id="btn-save-tpls" class="btn small ghost" title="Lưu lại nếu bạn sửa nội dung bên dưới">💾 Lưu chỉnh sửa</button>
+        <h2><span class="gemini-spark">✦</span> Mẫu bình luận nhanh <span class="muted head-sub">(bấm là sao chép)</span></h2>
+        <button id="btn-save-tpls" class="btn small soft" title="Lưu lại nếu bạn sửa nội dung bên dưới">💾 Lưu chỉnh sửa</button>
       </div>
       <div class="tpl-grid">
         <div class="tpl-card">
@@ -101,7 +111,7 @@
       </div>
       <div class="actions">
         <button class="btn primary act-open">📋 Copy &amp; mở bài</button>
-        <button class="btn act-done">✅ Đã bình luận</button>
+        <button class="btn soft act-done">✅ Đã bình luận</button>
         <button class="btn ghost act-skip">Bỏ qua</button>
         <button class="btn ghost act-restore hidden">↩ Đưa về Mới</button>
       </div>

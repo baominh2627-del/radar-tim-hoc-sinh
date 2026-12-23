@@ -1,8 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "Radar Tìm Học Sinh — Canh Nhóm FB v3",
-  "version": "3.8.0",
+  "name": "BM STUDY · Radar Tìm Học Sinh v3",
+  "version": "3.9.0",
   "description": "Tích chọn các Group Tìm Gia Sư ngon nhất, tự canh bài mới nhất (đọc cả SJS/GraphQL khi tab ẩn) và dẫn thẳng tới đúng bài viết kèm bình luận soạn sẵn.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["storage", "alarms", "tabs"],
   "host_permissions": [
     "http://127.0.0.1:8765/*",
@@ -11,13 +16,24 @@
     "https://web.facebook.com/*"
   ],
   "action": {
-    "default_title": "Radar Tìm Học Sinh v3",
-    "default_popup": "popup.html"
+    "default_title": "BM STUDY · Radar Tìm Học Sinh",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
   },
   "options_page": "groups.html",
   "background": {
     "service_worker": "background.js"
   },
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/*"],
+      "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"]
+    }
+  ],
   "content_scripts": [
     {
       "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
