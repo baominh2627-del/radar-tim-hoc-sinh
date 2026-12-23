@@ -22,6 +22,24 @@ let unsub = null;
 let unsubTpls = null;
 let swReg = null;
 
+// Lưu các bài đã bấm nút Copy để hiện viền in đậm (bền qua reload + đồng bộ Firestore)
+const CLICKED_STORE_KEY = "radar_clicked_ids_v1";
+const clickedIds = new Set((() => {
+  try { return JSON.parse(localStorage.getItem(CLICKED_STORE_KEY) || "[]"); }
+  catch { return []; }
+})());
+
+function saveClickedIds() {
+  try { localStorage.setItem(CLICKED_STORE_KEY, JSON.stringify([...clickedIds])); } catch {}
+}
+
+function markCardOpened(id, el) {
+  clickedIds.add(id);
+  saveClickedIds();
+  if (el) el.classList.add("opened");
+  updateDoc(doc(db, "posts", id), { opened: true }).catch(() => {});
+}
+
 // ---------------------------------------------------------------- tiện ích
 function toast(msg, ms = 2500) {
   const t = $("#toast");
@@ -198,6 +216,12 @@ function listenPosts() {
   let first = true;
   unsub = onSnapshot(q, (snap) => {
     posts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const activeIds = new Set(posts.map((p) => p.id));
+    let pruned = false;
+    for (const cid of [...clickedIds]) {
+      if (!activeIds.has(cid)) { clickedIds.delete(cid); pruned = true; }
+    }
+    if (pruned) saveClickedIds();
     cleanupOldProcessedPosts(posts);
     if (!first) {
       const added = snap.docChanges().filter((c) => c.type === "added").length;
@@ -213,7 +237,9 @@ function listenPosts() {
 }
 
 async function setStatus(id, status) {
-  await updateDoc(doc(db, "posts", id), { status, updatedAt: serverTimestamp() });
+  clickedIds.delete(id);
+  saveClickedIds();
+  await updateDoc(doc(db, "posts", id), { status, opened: false, updatedAt: serverTimestamp() });
 }
 
 // ---------------------------------------------------------------- giao diện
@@ -260,6 +286,7 @@ function render() {
     });
 
     el.querySelector(".act-open").onclick = async () => {
+      markCardOpened(p.id, el);
       const cmt = ta.value.trim();
       if (cmt) {
         await copyText(cmt, "📋 Đã copy bình luận — dán vào Facebook nhé!");
@@ -284,6 +311,7 @@ function render() {
       el.querySelector(currentTab === "done" ? ".act-done" : ".act-skip").classList.add("hidden");
     }
 
+    if (clickedIds.has(p.id) || p.opened) el.classList.add("opened");
     if (p.id === focusId) el.classList.add("highlight");
     list.appendChild(el);
   }

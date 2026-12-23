@@ -9,7 +9,7 @@
   <link rel="icon" href="/icons/icon-192.png?v=radar3" />
   <link rel="apple-touch-icon" href="/icons/icon-maskable-192.png?v=radar3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="/style.css?v=radar3" />
+  <link rel="stylesheet" href="/style.css?v=radar4" />
   <script src="/firebase-config.js"></script>
 </head>
 <body>
@@ -90,7 +90,10 @@
     <article class="card">
       <div class="card-top">
         <span class="reason"></span>
-        <span class="time muted"></span>
+        <div class="card-meta">
+          <span class="opened-badge">✓ Đã nhấn</span>
+          <span class="time muted"></span>
+        </div>
       </div>
       <div class="subject muted"></div>
       <div class="text"></div>
@@ -107,7 +110,7 @@
         <textarea class="comment" rows="5"></textarea>
       </div>
       <div class="actions">
-        <button class="btn primary act-open">📋 Copy &amp; mở bài</button>
+        <button class="btn primary act-open">📋 Copy</button>
         <button class="btn soft act-done">✅ Đã bình luận</button>
         <button class="btn ghost act-skip">Bỏ qua</button>
         <button class="btn ghost act-restore hidden">↩ Đưa về Mới</button>
@@ -115,6 +118,6 @@
     </article>
   </template>
 
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/app.js?v=radar4"></script>
 </body>
 </html>
