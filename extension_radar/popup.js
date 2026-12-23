@@ -136,9 +136,16 @@ $("#step-now").onclick = () => {
 $("#scan-now").onclick = async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id && tab.url && tab.url.includes("facebook.com")) {
-    chrome.tabs.sendMessage(tab.id, { type: "FORCE_SCAN" }, () => {
-      void chrome.runtime.lastError;
-      setTimeout(refreshUI, 900);
+    $("#status").textContent = "🔍 Đang quét trang Facebook hiện tại...";
+    chrome.tabs.sendMessage(tab.id, { type: "FORCE_SCAN" }, (res) => {
+      if (chrome.runtime.lastError || !res?.ok) {
+        // Tab FB này mở từ trước khi bấm Reload tiện ích -> tự tải lại tab để nạp bản mới nhất!
+        $("#status").textContent = "🔄 Đang tự F5 tab Facebook để kết nối bản mới...";
+        chrome.tabs.reload(tab.id);
+        setTimeout(refreshUI, 3500);
+        return;
+      }
+      setTimeout(refreshUI, 1000);
     });
   } else {
     $("#status").textContent = "ℹ️ Hãy đứng ở tab Facebook rồi bấm Quét trang này";

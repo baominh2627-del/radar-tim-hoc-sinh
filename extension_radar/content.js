@@ -85,6 +85,7 @@
   }
 
   function cardHasKnownPostUrl(card, groupId) {
+    if (isExactPostPage()) return true;
     if (card.dataset.radarPostUrl) return true;
     const links = card.querySelectorAll("a[href]");
     for (const a of links) {
@@ -487,12 +488,13 @@
       postUrl = extractPostUrlFromHref(location.href, groupId) || location.href.split("#")[0];
     }
 
-    // Xác định ranh giới thanh Thích/Bình luận/ô nhập bình luận để KHÔNG BAO GIỜ đọc nhầm nội dung bình luận bên dưới!
+    // Xác định ranh giới thanh Thích/Bình luận/ô nhập bình luận (chỉ tính nút nằm dưới phần header >= 70px)
+    const cardTop = card.getBoundingClientRect().top;
     let actionBarTop = Infinity;
-    card.querySelectorAll('form, [aria-label="Viết bình luận"], [aria-label="Để lại bình luận"], [aria-label^="Bình luận dưới tên"], [aria-label="Leave a comment"], [aria-label="Thích"], [aria-label="Like"]').forEach((el) => {
+    card.querySelectorAll('[contenteditable="true"], [aria-label="Viết bình luận"], [aria-label="Để lại bình luận"], [aria-label^="Bình luận dưới tên"], [aria-label="Leave a comment"], [aria-label="Thích"], [aria-label="Like"]').forEach((el) => {
       if (isInsideComment(el)) return;
       const r = el.getBoundingClientRect();
-      if (r.height > 0 && r.top > 0 && r.top < actionBarTop) {
+      if (r.height > 0 && r.top > cardTop + 70 && r.top < actionBarTop) {
         actionBarTop = r.top;
       }
     });
@@ -739,7 +741,7 @@
         void chrome.runtime.lastError;
         const matched = res?.data?.matchedItems || [];
         for (const m of matched) {
-          const card = cardByKey.get(m.key);
+          const card = cardByKey.get(m.key) || (isExactPostPage() ? findPostCards()[0] : null);
           if (card) highlightMatchedCard(card, m.reason, m.comment);
         }
       });
@@ -767,11 +769,12 @@
         void chrome.runtime.lastError;
         const matched = res?.data?.matchedItems || [];
         for (const m of matched) {
-          const card = cardByKey.get(m.key);
+          const card = cardByKey.get(m.key) || (isExactPostPage() ? findPostCards()[0] : null);
           if (card) highlightMatchedCard(card, m.reason, m.comment);
         }
       });
     }
+    return batch.length;
   }
 
   function scheduleScan(delay = 700) {

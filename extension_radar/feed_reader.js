@@ -92,14 +92,41 @@
     const candidates = [
       cStory?.comet_sections?.message?.story?.message?.text,
       cStory?.comet_sections?.message_container?.story?.message?.text,
+      cStory?.message_container?.story?.message?.text,
       cStory?.message?.text,
       cs?.message?.story?.message?.text,
       cs?.message_container?.story?.message?.text,
       story.message?.text,
-      story.comet_sections?.content?.story?.comet_sections?.message?.story?.comet_sections?.text?.text,
+      story.message_with_entities?.text,
+      story.text_with_entities?.text,
+      cStory?.comet_sections?.message?.story?.comet_sections?.text?.text,
     ];
     for (const c of candidates) {
       if (typeof c === "string" && c.trim().length >= 6) return c.trim();
+    }
+    // Tìm sâu có giới hạn trong riêng nhánh comet_sections.content / message (bỏ qua bình luận & đính kèm)
+    const roots = [cStory?.comet_sections?.message, cStory?.comet_sections?.message_container, cs?.content, story.comet_sections?.message];
+    const seen = new WeakSet();
+    const q = [];
+    for (const r of roots) {
+      if (r && typeof r === "object") q.push({ obj: r, d: 0 });
+    }
+    let steps = 0;
+    while (q.length > 0 && steps < 180) {
+      const { obj, d } = q.shift();
+      if (!obj || typeof obj !== "object" || seen.has(obj)) continue;
+      seen.add(obj);
+      steps++;
+      if ("comment_id" in obj || obj.__typename === "Comment") continue;
+      if (obj.message && typeof obj.message.text === "string" && obj.message.text.trim().length >= 6) {
+        return obj.message.text.trim();
+      }
+      if (d >= 5) continue;
+      for (const k of Object.keys(obj)) {
+        if (SKIP_TRAVERSE_KEYS.has(k) || k === "attachments" || k === "actors") continue;
+        const v = obj[k];
+        if (v && typeof v === "object") q.push({ obj: v, d: d + 1 });
+      }
     }
     return "";
   }
@@ -221,12 +248,13 @@
   function extractStoriesFromObject(rootObj, out) {
     if (!rootObj || typeof rootObj !== "object") return;
     const pageGroupId = currentGroupIdFromUrl();
+    const pagePermalink = normalizePermalink(location.href, pageGroupId);
     const seen = new WeakSet();
-    const stack = [rootObj];
+    const stack = [{ obj: rootObj, ctx: { groupId: pageGroupId, groupName: "", author: "", postId: "", href: "", ctime: null } }];
     let visited = 0;
 
-    while (stack.length > 0 && visited < 4500) {
-      const cur = stack.pop();
+    while (stack.length > 0 && visited < 5500) {
+      const { obj: cur, ctx } = stack.pop();
       if (!cur || typeof cur !== "object") continue;
       if (seen.has(cur)) continue;
       seen.add(cur);
@@ -234,7 +262,7 @@
 
       if (Array.isArray(cur)) {
         for (let i = cur.length - 1; i >= 0; i--) {
-          if (cur[i] && typeof cur[i] === "object") stack.push(cur[i]);
+          if (cur[i] && typeof cur[i] === "object") stack.push({ obj: cur[i], ctx });
         }
         continue;
       }
@@ -248,26 +276,38 @@
         (cur.comet_sections && typeof cur.comet_sections === "object") ||
         (cur.post_id && cur.message && typeof cur.message === "object");
 
+      let nextCtx = ctx;
       if (looksLikeStory) {
+        const meta = pickUrlAndIds(cur, ctx.groupId || pageGroupId);
+        const ctime = pickCreationTime(cur) || ctx.ctime;
+        const merged = {
+          groupId: meta.groupId || ctx.groupId || pageGroupId || "",
+          groupName: meta.groupName || ctx.groupName || "",
+          author: meta.author || ctx.author || "",
+          postId: meta.postId || ctx.postId || "",
+          href: meta.href || ctx.href || "",
+          ctime,
+        };
+        if (!merged.href && merged.postId && merged.groupId) {
+          merged.href = `https://www.facebook.com/groups/${merged.groupId}/posts/${merged.postId}/`;
+        }
+        nextCtx = merged;
+
         const body = pickMessageText(cur);
-        if (body && body.length >= 6) {
-          const { groupId, groupName, author, postId, href } = pickUrlAndIds(cur, pageGroupId);
-          if (href || postId) {
-            const ctime = pickCreationTime(cur);
-            const ageHours = ctime ? Math.max(0, (Date.now() / 1000 - ctime) / 3600) : null;
-            out.push({
-              href: href || "",
-              postId: postId || "",
-              groupId: groupId || pageGroupId || "",
-              groupName: groupName || "",
-              author: author || "",
-              body,
-              ageHours,
-              ageText: ageHours !== null ? formatAge(ageHours) : "",
-            });
-            // Không đi sâu tiếp vào bên trong chính story đã trích để tránh lặp hoặc đọc nhầm comment/attached_story
-            continue;
-          }
+        const finalHref = merged.href || pagePermalink || "";
+        if (body && body.length >= 6 && (finalHref || merged.postId)) {
+          const ageHours = merged.ctime ? Math.max(0, (Date.now() / 1000 - merged.ctime) / 3600) : null;
+          out.push({
+            href: finalHref,
+            postId: merged.postId || "",
+            groupId: merged.groupId || "",
+            groupName: merged.groupName || "",
+            author: merged.author || "",
+            body,
+            ageHours,
+            ageText: ageHours !== null ? formatAge(ageHours) : "",
+          });
+          continue;
         }
       }
 
@@ -276,7 +316,7 @@
         const k = keys[i];
         if (SKIP_TRAVERSE_KEYS.has(k)) continue;
         const v = cur[k];
-        if (v && typeof v === "object") stack.push(v);
+        if (v && typeof v === "object") stack.push({ obj: v, ctx: nextCtx });
       }
     }
   }
