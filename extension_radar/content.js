@@ -991,8 +991,8 @@
           const tag = document.createElement("div");
           tag.className = "radar-opened-tag";
           tag.textContent = searchPage
-            ? "✦ BM STUDY · ĐÚNG BÀI ĐĂNG TỪ RADAR HS — BẤM VÀO BÀI (HOẶC Ô BÌNH LUẬN) RỒI NHẤN CTRL + V"
-            : "✦ BM STUDY · BÀI ĐĂNG BẠN VỪA MỞ TỪ RADAR HS — BẤM VÀO Ô BÌNH LUẬN BÊN DƯỚI RỒI NHẤN CTRL + V";
+            ? "✦ RADAR HS - BM STUDY · ĐÚNG BÀI ĐĂNG TỪ RADAR — BẤM VÀO BÀI (HOẶC Ô BÌNH LUẬN) RỒI NHẤN CTRL + V"
+            : "✦ RADAR HS - BM STUDY · BÀI ĐĂNG BẠN VỪA MỞ — BẤM VÀO Ô BÌNH LUẬN BÊN DƯỚI RỒI NHẤN CTRL + V";
           tag.style.cssText =
             "padding:9px 13px;background:linear-gradient(135deg,#088DF9,#4285F4,#9273CE);color:#fff;font:600 13px 'Google Sans',system-ui,sans-serif;border-radius:12px;margin-bottom:6px;";
           c.prepend(tag);
@@ -1059,7 +1059,7 @@
     const old = document.getElementById("radar-draft-floating");
     if (old) old.remove();
 
-    const logoUrl = chrome.runtime.getURL("icons/bm-study-logo.png");
+    const logoUrl = chrome.runtime.getURL("icons/radar-hs-logo.png");
     const box = document.createElement("div");
     box.id = "radar-draft-floating";
     box.style.cssText =
@@ -1070,7 +1070,7 @@
     box.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <img src="${logoUrl}" alt="BM STUDY" style="height:22px;width:auto;display:block;" />
+          <img src="${logoUrl}" alt="Radar HS - BM Study" style="height:28px;width:auto;display:block;" />
           <span style="padding:2px 8px;border-radius:999px;background:#EDF4FF;color:#1A56DB;font-weight:700;font-size:11.5px;">✦ Bình luận sẵn</span>
         </div>
         <button id="rd-close" style="background:#F0F4F9;border:0;color:#5F6368;width:26px;height:26px;border-radius:999px;font-size:14px;cursor:pointer;">✕</button>

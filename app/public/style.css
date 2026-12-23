@@ -74,10 +74,11 @@ html, body {
   gap: 10px;
 }
 .login-logo {
-  height: 62px;
+  height: 74px;
   width: auto;
+  max-width: 100%;
   object-fit: contain;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .login-card h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.3px; }
 .login-card p.muted { margin: 0 0 10px; font-size: 14px; }
@@ -103,7 +104,7 @@ header {
 }
 .title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-logo {
-  height: 34px;
+  height: 40px;
   width: auto;
   display: block;
   object-fit: contain;
