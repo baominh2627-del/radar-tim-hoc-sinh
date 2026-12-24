@@ -176,7 +176,37 @@ def gui(post, cfg):
         else:
             print(f"   FCM lỗi {sc}: {sraw[:200]}")
     print(f"   → đã lưu bài {doc_id}, push tới {sent}/{len(docs)} thiết bị")
-    return True
+    return doc_id
+
+
+def _cap_nhat_bai(cfg, doc_id, fields):
+    """Chỉ sửa các trường được chỉ định, không tạo lại bài đã bị dọn."""
+    token, project = _get_token(cfg)
+    fs = f"https://firestore.googleapis.com/v1/projects/{project}/databases/(default)/documents"
+    params = urllib.parse.urlencode({
+        "currentDocument.exists": "true",
+        "updateMask.fieldPaths": list(fields),
+    }, doseq=True)
+    code, _, _ = _http_json("PATCH", f"{fs}/posts/{urllib.parse.quote(doc_id, safe='')}?{params}",
+                             token, {"fields": fields})
+    if code in (404, 409, 412):
+        raise LookupError("Bài không còn trong Radar.")
+    if not 200 <= code < 300:
+        raise RuntimeError(f"Firestore PATCH lỗi {code}")
+
+
+def chuyen_muc(cfg, doc_id, status):
+    if status not in ("done", "skip"):
+        raise ValueError("Mục không hợp lệ")
+    _cap_nhat_bai(cfg, doc_id, {
+        "status": {"stringValue": status},
+        "opened": {"booleanValue": False},
+        "updatedAt": {"timestampValue": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")},
+    })
+
+
+def cap_nhat_link(cfg, doc_id, link):
+    _cap_nhat_bai(cfg, doc_id, {"link": {"stringValue": link}})
 
 
 def _parse_fs_ts(val: str):
@@ -189,13 +219,14 @@ def _parse_fs_ts(val: str):
         return None
 
 
-def don_bai_cu(cfg, gio: float = 48.0) -> int:
-    """Tự động xóa các bài ở mục 'Đã bình luận' (done) và 'Bỏ qua' (skip) quá `gio` giờ."""
+def dong_bo_bai(cfg, gio: float = 48.0):
+    """Dùng luôn lượt đọc để dọn bài cũ và nhận diện các bài còn trong app."""
     token, project = _get_token(cfg)
     fs = f"https://firestore.googleapis.com/v1/projects/{project}/databases/(default)/documents"
     now = datetime.now(timezone.utc)
     cutoff_sec = float(gio) * 3600.0
     deleted = 0
+    active = {}
     page_token = ""
 
     while True:
@@ -209,20 +240,24 @@ def don_bai_cu(cfg, gio: float = 48.0) -> int:
         for d in data.get("documents", []):
             fields = d.get("fields", {})
             st = fields.get("status", {}).get("stringValue", "new")
-            if st not in ("done", "skip"):
-                continue
             ref_raw = (
                 fields.get("updatedAt", {}).get("timestampValue")
                 or fields.get("createdAt", {}).get("timestampValue")
             )
             dt = _parse_fs_ts(ref_raw)
-            if dt is not None and (now - dt).total_seconds() >= cutoff_sec:
-                dc, _, _ = _http_json("DELETE", f"https://firestore.googleapis.com/v1/{d['name']}", token)
+            if st in ("done", "skip") and dt is not None and (now - dt).total_seconds() >= cutoff_sec:
+                # Nếu vừa được chuyển mục trên thiết bị khác, giữ lại bài.
+                precondition = urllib.parse.urlencode({"currentDocument.updateTime": d["updateTime"]})
+                dc, _, _ = _http_json("DELETE", f"https://firestore.googleapis.com/v1/{d['name']}?{precondition}", token)
                 if 200 <= dc < 300 or dc == 404:
                     deleted += 1
+                    continue
+            doc_id = d["name"].rsplit("/", 1)[-1]
+            active[doc_id] = {k: fields.get(k, {}).get("stringValue", "") for k in
+                              ("link", "text", "reason", "comment", "status")}
 
         page_token = data.get("nextPageToken") or ""
         if not page_token:
             break
 
-    return deleted
+    return deleted, active

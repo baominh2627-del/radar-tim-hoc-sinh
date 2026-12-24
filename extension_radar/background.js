@@ -7,6 +7,7 @@
 const RADAR_INGEST = "http://127.0.0.1:8765/ingest";
 const RADAR_HEALTH = "http://127.0.0.1:8765/health";
 const RADAR_RECENT = "http://127.0.0.1:8765/recent";
+const RADAR_STATUS = "http://127.0.0.1:8765/post-status";
 const ALARM_ROTATE = "radar-rotate-group";
 
 const SEED_GROUPS = [
@@ -213,6 +214,29 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === "RADAR_POST_STATUS") {
+    const { postId, status } = msg;
+    if (_sender.id !== chrome.runtime.id || !/^https:\/\/(?:www|web)\.facebook\.com\//.test(_sender.url) ||
+        !/^[A-Za-z0-9]{20}$/.test(postId) || !["done", "skip"].includes(status)) {
+      sendResponse({ ok: false, error: "Không xác định được bài trong Radar." });
+      return false;
+    }
+    fetchWithTimeout(RADAR_STATUS, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ postId, status }),
+    }, 35000)
+      .then(async (r) => {
+        const data = await r.json();
+        if (r.ok && data.ok && data.postId === postId && data.status === status) {
+          sendResponse(data);
+        } else {
+          sendResponse({ ok: false, error: data.error || "Hãy khởi động lại Radar trên máy tính." });
+        }
+      })
+      .catch(() => sendResponse({ ok: false, error: "Chưa kết nối được Radar. Kiểm tra Radar trên máy rồi thử lại." }));
+    return true;
+  }
   if (msg?.type === "RADAR_HEALTH") {
     Promise.all([checkHealth(), ensureAlarm()])
       .then(([ok]) => sendResponse({ ok }))

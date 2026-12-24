@@ -94,21 +94,41 @@ function buildGroupSearchQuery(text) {
   return out || cleaned.slice(0, 48).trim();
 }
 
+function facebookLink(raw) {
+  try {
+    const url = new URL(raw);
+    if (!/^https?:$/.test(url.protocol) || !/^(?:(?:www|web|m)\.)?facebook\.com$/i.test(url.hostname)) return null;
+    const clean = new URL("https://www.facebook.com");
+    clean.pathname = url.pathname;
+    clean.search = url.search;
+    return clean;
+  } catch { return null; }
+}
+
 function resolveOpenLink(rawLink, postText) {
-  const base = (rawLink || "").split("#")[0].trim();
+  const base = facebookLink(rawLink);
   if (!base) return "";
-  if (/(\/posts\/|\/permalink\/|story_fbid=|\/share\/p\/)/i.test(base)) {
-    return base;
-  }
-  // Nâng cấp cả link trang chủ nhóm lẫn link /search/?q=... cũ bị quá dài sang câu tìm kiếm gọn 5-7 từ chuẩn xác
-  const m = base.match(/^https?:\/\/(?:www\.|web\.|m\.)?facebook\.com\/groups\/([^/?#]+)(?:\/search)?\/?(?:\?.*)?$/i);
-  if (m && !RESERVED_GROUP_SLUGS.has(m[1].toLowerCase())) {
-    const q = buildGroupSearchQuery(postText);
-    if (q) {
-      return `https://www.facebook.com/groups/${m[1]}/search/?q=${encodeURIComponent(q)}`;
+  const group = base.pathname.match(/^\/groups\/([\w.-]+)(?:\/search)?\/?$/i)?.[1];
+  if (!group || RESERVED_GROUP_SLUGS.has(group.toLowerCase())) return base.href;
+  const groupUrl = "https://www.facebook.com/groups/" + group;
+  const direct = base.searchParams.get("multi_permalinks") || base.searchParams.get("story_fbid");
+  if (/^(?:\d+|pfbid[A-Za-z0-9]+)$/.test(direct)) return groupUrl + "/posts/" + direct + "/";
+
+  // Một số bài cũ có cả bản từ bảng tin (link tìm kiếm) và bản JSON (link bài).
+  // Giữ nguyên ID của thẻ được bấm, chỉ mượn đường dẫn nếu khớp duy nhất.
+  const normalize = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const text = normalize(postText);
+  const ids = new Set();
+  if (text.length >= 24) {
+    for (const p of posts) {
+      if (normalize(p.text) !== text) continue;
+      const m = facebookLink(p.link)?.pathname.match(/^\/groups\/([\w.-]+)\/(?:posts|permalink)\/(\d+|pfbid[A-Za-z0-9]+)\/?$/i);
+      if (m && m[1].toLowerCase() === group.toLowerCase()) ids.add(m[2]);
     }
   }
-  return base;
+  if (ids.size === 1) return groupUrl + "/posts/" + [...ids][0] + "/";
+  const q = buildGroupSearchQuery(postText);
+  return q ? groupUrl + "/search/?q=" + encodeURIComponent(q) : base.href;
 }
 
 function timeAgo(date) {
@@ -216,7 +236,7 @@ function listenPosts() {
   let first = true;
   unsub = onSnapshot(q, (snap) => {
     posts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    const activeIds = new Set(posts.map((p) => p.id));
+    const activeIds = new Set(posts.filter((p) => p.opened !== false).map((p) => p.id));
     let pruned = false;
     for (const cid of [...clickedIds]) {
       if (!activeIds.has(cid)) { clickedIds.delete(cid); pruned = true; }
@@ -287,16 +307,18 @@ function render() {
       };
     });
 
-    el.querySelector(".act-open").onclick = async () => {
+    el.querySelector(".act-open").onclick = () => {
       markCardOpened(p.id, el);
       const cmt = ta.value.trim();
       if (cmt) {
-        await copyText(cmt, "📋 Đã copy bình luận — dán vào Facebook nhé!");
+        copyText(cmt, "📋 Đã copy bình luận — dán vào Facebook nhé!");
       }
-      if (p.link) {
-        const snippet = (p.text || "").replace(/\s+/g, " ").trim().slice(0, 80);
-        const base = resolveOpenLink(p.link, p.text || "");
+      const base = resolveOpenLink(p.link, p.text || "");
+      if (base) {
+        const snippet = (p.text || "").replace(/\s+/g, " ").trim().slice(0, 180);
         const hash = new URLSearchParams();
+        hash.set("radar_id", p.id);
+        hash.set("radar_status", p.status || "new");
         if (snippet) hash.set("radar_q", snippet);
         if (cmt) hash.set("radar_cmt", cmt);
         window.open(`${base}#${hash.toString()}`, "_blank", "noopener");

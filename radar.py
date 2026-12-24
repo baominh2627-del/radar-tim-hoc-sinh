@@ -45,6 +45,7 @@ _lock_fh = None
 _seen_lock = threading.Lock()
 _seen_mem_ids = set()
 _recent_events = []
+_app_posts = {}  # ID Firestore -> bài đang có trong app, kể cả khi Radar vừa khởi động lại
 
 try:
     if sys.stdout:
@@ -220,7 +221,7 @@ def chon_link_bai(links):
         d = decoded(u)
         if "facebook.com" not in d:
             continue
-        m = re.search(r"groups/([^/?&#]+)/(?:posts|permalink)/(\d+)", d)
+        m = re.search(r"groups/([^/?&#]+)/(?:posts|permalink)/(\d+|pfbid[A-Za-z0-9]+)", d)
         if m:
             return f"https://www.facebook.com/groups/{m.group(1)}/posts/{m.group(2)}/"
         m = re.search(r"groups/([^/?&#]+)/?[?&][^#]*multi_permalinks=(\d+)", d)
@@ -583,7 +584,7 @@ def gui_telegram(post, cfg):
 
 
 def gui_thong_bao(post, cfg, dry_run=False):
-    """Gửi tới mọi kênh đã bật. Trả về True nếu ít nhất 1 kênh thành công."""
+    """Trả về ID Firestore nếu đã lưu vào app, nếu không thì trả về kết quả gửi."""
     if dry_run:
         print("\n" + "=" * 60)
         print(json.dumps(post, ensure_ascii=False, indent=2))
@@ -601,7 +602,7 @@ def gui_thong_bao(post, cfg, dry_run=False):
                 log(f"Kênh không hỗ trợ: {kenh}")
                 continue
             log(f"   → {kenh}: {'OK' if ok else 'thất bại'}")
-            ok_any = ok_any or ok
+            ok_any = ok if kenh == "app" and ok else ok_any or ok
         except Exception as e:
             log(f"   → {kenh} lỗi: {e}")
     return ok_any
@@ -642,12 +643,40 @@ def tach_thong_bao_fb(raw_text):
     return "Thông báo nhóm Facebook", joined
 
 
+_GROUP_LINK = re.compile(
+    r"^https://(?:www\.|web\.|m\.)?facebook\.com/groups/([\w.-]+)"
+    r"(?:/(?:posts|permalink)/(\d+|pfbid[A-Za-z0-9]+)|/search)?/?(?:\?.*)?$", re.I)
+
+
+def tim_bai_trong_app(link, body):
+    """Ưu tiên ID bài Facebook. Chỉ ghép bản thiếu link khi trùng cả nhóm và toàn bộ nội dung."""
+    target = _GROUP_LINK.fullmatch(link)
+    if not target:
+        return None
+    group, pid = target.groups()
+    text = " ".join(body.split()).casefold()
+    exact, candidates = [], []
+    for doc_id, post in _app_posts.items():
+        other = _GROUP_LINK.fullmatch(post["link"])
+        if not other or group.lower() != other[1].lower():
+            continue
+        if pid and other[2]:
+            if pid == other[2]:
+                exact.append(doc_id)
+            continue
+        if len(text) >= 24 and text == " ".join(post["text"].split()).casefold():
+            (exact if other[2] else candidates).append(doc_id)
+    matches = exact or candidates
+    return matches[0] if len(matches) == 1 else None
+
+
 def xu_ly_thong_bao_extension(items, cfg, dry_run=False, force=False):
     moi, dat = 0, 0
     matched_items = []
     with _seen_lock:
         seen = load_json(SEEN_PATH, {"ids": []})
         seen_ids = set(seen["ids"])
+        known_count = len(seen_ids)
 
         for it in items:
             href = (it.get("href") or "").strip()
@@ -667,6 +696,23 @@ def xu_ly_thong_bao_extension(items, cfg, dry_run=False, force=False):
             age_text = (it.get("ageText") or "").strip()
 
             uid = "fb:" + (clean_link if is_permalink else (it.get("key") or f"{subject}|{body[:120]}"))
+            # Facebook thường trả cùng một bài qua JSON (link thật) và thẻ trên trang (link tìm kiếm).
+            # Trả lại ID cho thẻ kể cả khi đã thông báo, không tạo thêm bản ghi hoặc đẩy lại.
+            doc_id = tim_bai_trong_app(clean_link, body)
+            if doc_id:
+                existing = _app_posts[doc_id]
+                if _GROUP_LINK.fullmatch(clean_link)[2] and not _GROUP_LINK.fullmatch(existing["link"])[2] and not dry_run:
+                    try:
+                        import firebase_app
+                        firebase_app.cap_nhat_link(cfg, doc_id, clean_link)
+                        existing["link"] = clean_link
+                    except Exception as e:
+                        log(f"Không cập nhật được liên kết bài: {e}")
+                matched_items.append({"key": it.get("key") or "", "postId": doc_id,
+                                      "reason": existing["reason"], "comment": existing["comment"],
+                                      "link": existing["link"], "status": existing.get("status") or "new"})
+                seen_ids.add(uid)
+                continue
             if not force and uid in seen_ids:
                 continue
             moi += 1
@@ -695,10 +741,15 @@ def xu_ly_thong_bao_extension(items, cfg, dry_run=False, force=False):
                     "reason": ly_do,
                     "comment": cmt,
                 }
-                if not gui_thong_bao(post, cfg, dry_run):
+                result = gui_thong_bao(post, cfg, dry_run)
+                if not result:
                     continue
+                doc_id = result if isinstance(result, str) else ""
+                if doc_id:
+                    _app_posts[doc_id] = post
                 matched_items.append({
                     "key": it.get("key") or "",
+                    "postId": doc_id,
                     "reason": ly_do,
                     "comment": cmt,
                     "link": clean_link,
@@ -707,7 +758,7 @@ def xu_ly_thong_bao_extension(items, cfg, dry_run=False, force=False):
                 log(f"   [FB] bỏ qua: {subject[:45]} | {body[:55]} ({ly_do})")
             seen_ids.add(uid)
 
-        if moi and not dry_run:
+        if len(seen_ids) > known_count and not dry_run:
             seen["ids"] = list(seen_ids)[-5000:]
             save_json(SEEN_PATH, seen)
     return {"new": moi, "matched": dat, "matchedItems": matched_items}
@@ -724,7 +775,9 @@ def khoi_dong_cong_extension(cfg, dry_run=False):
             return
 
         def _cors_headers(self):
-            self.send_header("Access-Control-Allow-Origin", "*")
+            origin = self.headers.get("Origin", "")
+            if re.fullmatch(r"chrome-extension://[a-p]{32}", origin):
+                self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Access-Control-Request-Private-Network")
             self.send_header("Access-Control-Allow-Private-Network", "true")
@@ -747,7 +800,7 @@ def khoi_dong_cong_extension(cfg, dry_run=False):
 
         def do_GET(self):
             if self.path.startswith("/health"):
-                return self._json(200, {"ok": True})
+                return self._json(200, {"ok": True, "postStatus": not dry_run})
             if self.path.startswith("/recent"):
                 fresh_cfg = load_json(CONFIG_PATH, cfg)
                 return self._json(200, {
@@ -757,9 +810,47 @@ def khoi_dong_cong_extension(cfg, dry_run=False):
                 })
             self._json(404, {"ok": False})
 
+        def _post_status(self):
+            # Chỉ service worker của tiện ích gửi yêu cầu này, không nhận từ trang web.
+            origin = self.headers.get("Origin", "")
+            if not re.fullmatch(r"chrome-extension://[a-p]{32}", origin) or dry_run:
+                return self._json(403, {"ok": False, "error": "Không có quyền chuyển mục."})
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                if self.headers.get_content_type() != "application/json" or not 0 < n <= 512:
+                    raise ValueError()
+                payload = json.loads(self.rfile.read(n))
+                doc_id = payload.get("postId") if isinstance(payload, dict) else None
+                if not isinstance(doc_id, str) or not re.fullmatch(r"[a-zA-Z0-9]{20}", doc_id):
+                    raise ValueError()
+                status = payload.get("status")
+                if status not in ("done", "skip"):
+                    raise ValueError()
+            except ValueError:
+                return self._json(400, {"ok": False, "error": "Mã bài hoặc mục không hợp lệ."})
+            if "app" not in cfg.get("kenh_thong_bao", ["app"]):
+                return self._json(403, {"ok": False, "error": "Chưa bật app Radar."})
+            try:
+                import firebase_app
+                firebase_app.chuyen_muc(cfg, doc_id, status)
+            except LookupError:
+                return self._json(404, {"ok": False, "error": "Bài không còn trong Radar."})
+            except Exception as e:
+                log(f"Chuyển mục thất bại: {e}")
+                return self._json(502, {"ok": False, "error": "Không lưu được vào Radar. Thử lại nhé."})
+            post = _app_posts.get(doc_id)
+            if post is not None:
+                post["status"] = status
+            return self._json(200, {"ok": True, "postId": doc_id, "status": status})
+
         def do_POST(self):
+            if self.path == "/post-status":
+                return self._post_status()
             if not self.path.startswith("/ingest"):
                 return self._json(404, {"ok": False})
+            origin = self.headers.get("Origin", "")
+            if origin and not re.fullmatch(r"chrome-extension://[a-p]{32}", origin):
+                return self._json(403, {"ok": False})
             try:
                 n = int(self.headers.get("Content-Length", "0"))
                 payload = json.loads(self.rfile.read(n).decode("utf-8"))
@@ -773,6 +864,7 @@ def khoi_dong_cong_extension(cfg, dry_run=False):
     srv = ReusableHTTPServer(("127.0.0.1", port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     log(f"🌐 Cổng nhận thông báo Chuông FB đã mở tại http://127.0.0.1:{port}/ingest")
+    return srv
 
 
 # ------------------------------------------------------------------ Gmail (IMAP)
@@ -874,7 +966,10 @@ def main():
         if not args.dry_run and "app" in cfg.get("kenh_thong_bao", ["app"]) and (time.time() - last_cleanup >= 3600):
             try:
                 import firebase_app
-                n_del = firebase_app.don_bai_cu(cfg, gio=cleanup_hours)
+                with _seen_lock:
+                    n_del, active = firebase_app.dong_bo_bai(cfg, gio=cleanup_hours)
+                    _app_posts.clear()
+                    _app_posts.update(active)
                 last_cleanup = time.time()
                 if n_del:
                     log(f"🧹 Đã tự động xóa {n_del} bài (Đã bình luận / Bỏ qua) quá {int(cleanup_hours)}h để tiết kiệm bộ nhớ")

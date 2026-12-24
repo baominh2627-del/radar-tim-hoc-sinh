@@ -1,4 +1,4 @@
-# 📡 Radar Tìm Học Sinh (`v3.2`)
+# 📡 Radar Tìm Học Sinh (`v3.10`)
 
 Công cụ tự động canh bài **tìm gia sư Toán · Lý · Hóa (Lớp 10, 11, 12 — Online)** trong các Group Facebook bạn đã tham gia, lọc sạch bài rác/dạy tại nhà/trung tâm và đẩy thông báo tức thì về **App PWA riêng trên Điện thoại & Máy tính** kèm bình luận mẫu đúng môn.
 
@@ -11,7 +11,7 @@ Công cụ tự động canh bài **tìm gia sư Toán · Lý · Hóa (Lớp 10,
 - **Tự mở nút `"Xem thêm"`** để đọc trọn phần cuối bài (tránh sót dòng *Địa chỉ* ẩn bên dưới) và **cuộn sâu vét sạch mọi bài trong vòng 2 ngày gần nhất**.
 - **Đọc được cả 3 định dạng bài đăng Facebook:** chữ thường, chữ to 1 dòng và chữ trên nền màu/ảnh nền.
 - **Bộ lọc 5 tầng:** loại địa chỉ trực tiếp/offline/tại nhà, loại `kèm 1:1`, loại bài gia sư khác đăng CV xin lớp, loại cấp 1–2 (`lớp 1–9`, `2k12+`), tự động nhận bài **chỉ ghi Toán/Lý/Hóa không ghi lớp**.
-- **App PWA cài được trên Android, iPhone & PC:** nhận thông báo đẩy tức thì, tự chọn đúng **Mẫu Toán / Mẫu Lý / Mẫu Hóa**, bấm **`📋 Copy & mở bài`** sẽ nhảy thẳng tới bài đăng kèm **hộp bình luận nổi** ngay trên màn hình Facebook.
+- **App trên Android, iPhone và PC** nhận thông báo và chọn mẫu Toán, Lý hoặc Hóa. Bấm **📋 Copy** để mở bài. Trên Chrome có tiện ích Radar HS, bấm **Đã bình luận** hoặc **Bỏ qua** ngay trên Facebook để chuyển bài vào mục tương ứng trong app.
 - **Không cần cài thư viện ngoài:** chỉ cần **Python 3.9+** và **Google Chrome** (không cần `pip install` hay `npm install`).
 
 ---

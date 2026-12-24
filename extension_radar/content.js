@@ -8,6 +8,7 @@
 (() => {
   const seenKeys = new Set();
   const cardByKey = new Map();
+  const keyByCard = new WeakMap();
   let scanTimer = null;
   let crawlRunning = false;
 
@@ -150,15 +151,16 @@
   }
 
   function extractPostUrlFromHref(href, fallbackGroupId = null) {
-    if (!href || !href.includes("facebook.com")) return null;
+    if (!href || href.startsWith("#")) return null;
     try {
       const u = new URL(href, location.origin);
+      if (!/(^|\.)facebook\.com$/i.test(u.hostname)) return null;
       let m = u.pathname.match(/\/groups\/([^/?#]+)\/(?:posts|permalink)\/(\d+|pfbid[A-Za-z0-9]+)/);
       if (m && !RESERVED_GROUP_SLUGS.has(m[1].toLowerCase())) {
         return `https://www.facebook.com/groups/${m[1]}/posts/${m[2]}/`;
       }
       const mp = u.searchParams.get("multi_permalinks");
-      if (mp) {
+      if (mp && /^(?:\d+|pfbid[A-Za-z0-9]+)$/.test(mp)) {
         const g = u.pathname.match(/\/groups\/([^/?#]+)/);
         const gid = (g && !RESERVED_GROUP_SLUGS.has(g[1].toLowerCase()) ? g[1] : null) || fallbackGroupId;
         if (gid) return `https://www.facebook.com/groups/${gid}/posts/${mp}/`;
@@ -472,17 +474,19 @@
           }
         }
       }
+      // Liên kết người đăng chèn vào nội dung không phải địa chỉ của bài đang xem.
+      if (a.closest('[data-ad-comet-preview="message"], [data-ad-preview="message"], blockquote')) continue;
       const extracted = extractPostUrlFromHref(h, groupId) || (lynx ? extractPostUrlFromHref(lynx, groupId) : null);
       if (extracted) {
         if (!inCmt && !postUrl) postUrl = extracted;
         else if (inCmt && !commentPostUrl) commentPostUrl = extracted;
       }
     }
-    if (!postUrl && commentPostUrl) {
-      postUrl = commentPostUrl;
-    }
     if (!postUrl) {
       postUrl = resolvePermalinkViaBridge(card, groupId);
+    }
+    if (!postUrl && commentPostUrl) {
+      postUrl = commentPostUrl;
     }
     if (!postUrl && isExactPostPage()) {
       postUrl = extractPostUrlFromHref(location.href, groupId) || location.href.split("#")[0];
@@ -624,35 +628,121 @@
     }
   }
 
-  function highlightMatchedCard(card, reason, comment) {
-    if (card.dataset.radarHighlighted) return;
-    card.dataset.radarHighlighted = "1";
+  // Hai vị trí (trên bài và khung nổi) dùng chung trạng thái theo ID của thẻ trong Radar.
+  const statusById = new Map();
+  const actionsByElement = new WeakMap();
+  const matchedByKey = new Map();
+  let handoff = null;
+
+  function addPostActions(container, postId, initialStatus) {
+    if (!/^[A-Za-z0-9]{20}$/.test(postId)) return;
+    if (!statusById.has(postId)) {
+      statusById.set(postId, { status: initialStatus, saving: false, message: "", error: false });
+    }
+    const state = statusById.get(postId);
+    const row = document.createElement("div");
+    row.className = "radar-hs-actions";
+    const notice = document.createElement("span");
+    notice.setAttribute("role", "status");
+    const labels = { done: "Đã bình luận", skip: "Bỏ qua" };
+    for (const [status, label] of Object.entries(labels)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.dataset.status = status;
+      button.title = "Chuyển bài vào mục “" + label + "” trong Radar";
+      button.onclick = async (event) => {
+        event.stopPropagation();
+        if (!event.isTrusted || state.saving) return;
+        Object.assign(state, { saving: true, error: false, message: "Đang lưu vào Radar…" });
+        renderActions(state);
+        try {
+          const result = await chrome.runtime.sendMessage({ type: "RADAR_POST_STATUS", postId, status });
+          if (result?.ok) {
+            state.status = status;
+            state.message = "Đã chuyển vào mục “" + label + "” trong Radar.";
+          } else {
+            state.error = true;
+            state.message = result?.error || "Chưa lưu được. Hãy thử lại.";
+          }
+        } catch {
+          state.error = true;
+          state.message = "Mất kết nối với tiện ích. Hãy tải lại trang Facebook.";
+        } finally {
+          state.saving = false;
+          renderActions(state);
+        }
+      };
+      row.append(button);
+    }
+    row.append(notice);
+    actionsByElement.set(row, state);
+    container.append(row);
+    renderActions(state);
+  }
+
+  function renderActions(state) {
+    for (const row of document.querySelectorAll(".radar-hs-actions")) {
+      if (actionsByElement.get(row) !== state) continue;
+      for (const button of row.querySelectorAll("button")) {
+        button.disabled = state.saving;
+        button.setAttribute("aria-pressed", String(button.dataset.status === state.status));
+      }
+      const notice = row.querySelector('[role="status"]');
+      if (notice.textContent !== state.message) notice.textContent = state.message;
+      notice.classList.toggle("error", state.error);
+    }
+  }
+
+  function highlightMatchedCard(card, match, fromApp = false) {
+    const current = card.querySelector(".radar-hs-bar");
+    if (current) {
+      if (!current.querySelector(".radar-hs-actions") && match.postId) {
+        addPostActions(current, match.postId, match.status);
+      }
+      if (!fromApp || current.classList.contains("radar-opened-tag")) return;
+      current.remove();
+    }
     card.style.outline = "3px solid #4285F4";
     card.style.borderRadius = "16px";
 
     const bar = document.createElement("div");
-    bar.style.cssText =
-      "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;margin:6px 0;" +
-      "background:#F0F4F9;color:#1F1F1F;border:1px solid #4285F4;border-radius:14px;" +
-      "box-shadow:0 2px 10px rgba(66,133,244,.14);font:600 13px/1.4 'Google Sans',system-ui,sans-serif;z-index:9;";
+    bar.className = fromApp ? "radar-hs-bar radar-opened-tag" : "radar-hs-bar";
     const lbl = document.createElement("span");
-    lbl.textContent = `✦ BM STUDY · ĐÚNG MỤC TIÊU (${reason})`;
-    lbl.style.color = "#1A56DB";
+    lbl.textContent = fromApp ? "✦ BM STUDY · Bài vừa mở từ Radar" : "✦ BM STUDY · " + match.reason;
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.className = "radar-hs-copy";
     btn.textContent = "📋 Copy bình luận mẫu";
-    btn.style.cssText =
-      "padding:6px 12px;border-radius:999px;border:0;background:linear-gradient(135deg,#088DF9,#4285F4,#9273CE);" +
-      "color:#fff;font-weight:600;cursor:pointer;white-space:nowrap;";
-    btn.onclick = async (e) => {
-      e.stopPropagation();
+    btn.onclick = async (event) => {
+      event.stopPropagation();
       try {
-        await navigator.clipboard.writeText(comment || "");
-        btn.textContent = "✅ Đã copy! Dán Ctrl+V bên dưới";
-      } catch {}
+        const edited = fromApp && document.querySelector("#rd-ta")?.value;
+        await navigator.clipboard.writeText(edited || match.comment || "");
+        btn.textContent = "✓ Đã copy · Dán Ctrl+V";
+      } catch {
+        btn.textContent = "Thử copy lại";
+      }
     };
     bar.append(lbl, btn);
+    // Một số thẻ của Facebook xếp ngang. Tách thanh công cụ thành một dòng
+    // để nội dung bài không bị bóp còn nửa chiều rộng.
+    const style = getComputedStyle(card);
+    if (style.display.includes("flex") && style.flexDirection.startsWith("row")) {
+      card.style.flexWrap = "wrap";
+      bar.style.flex = "0 0 100%";
+    }
     card.prepend(bar);
+    addPostActions(bar, match.postId, match.status);
+  }
+
+  function showMatches(res) {
+    void chrome.runtime.lastError;
+    for (const match of res?.data?.matchedItems || []) {
+      matchedByKey.set(match.key, match);
+      const card = cardByKey.get(match.key);
+      if (card?.isConnected && keyByCard.get(card) === match.key) highlightMatchedCard(card, match);
+    }
   }
 
   function collectFeedPosts(batch) {
@@ -684,7 +774,18 @@
       const key = info.hasExactPostUrl
         ? "post:" + info.href
         : "feed:" + simpleHash(`${info.groupName}|${info.author}|${normBody.slice(0, 140)}`);
+      const previous = keyByCard.get(card);
+      if (previous && previous !== key) {
+        if (cardByKey.get(previous) === card) cardByKey.delete(previous);
+        const bar = card.querySelector(".radar-hs-bar");
+        if (bar && (!bar.classList.contains("radar-opened-tag") || !cardMatchesSnippet(card, handoff?.snippet))) {
+          bar.remove();
+          card.style.outline = "";
+        }
+      }
+      keyByCard.set(card, key);
       cardByKey.set(key, card);
+      if (matchedByKey.has(key)) highlightMatchedCard(card, matchedByKey.get(key));
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
       batch.push({
@@ -708,9 +809,23 @@
     if (ev.source !== window || ev.origin !== location.origin) return;
     const data = ev.data;
     if (!data || data.type !== "RADAR_SJS_STORIES" || !Array.isArray(data.stories)) return;
-    if (isGroupSearchPage()) return;
     if (!location.pathname.startsWith("/groups") && location.pathname !== "/") return;
 
+    // Facebook có thể gửi liên kết thật trong JSON trước khi hiện thẻ kết quả tìm kiếm.
+    if (handoff && handoff.path === location.pathname && !isExactPostPage()) {
+      const text = handoff.snippet.toLowerCase().replace(/\s+/g, " ");
+      const gid = currentGroupIdFromUrl();
+      if (gid && text.length >= 24) {
+        for (const s of data.stories) {
+          if (typeof s?.body !== "string" || s.body.trim().toLowerCase().replace(/\s+/g, " ") !== text) continue;
+          const url = typeof s.href === "string" && extractPostUrlFromHref(s.href);
+          if (url && url.startsWith("https://www.facebook.com/groups/" + gid + "/posts/")) {
+            handoff.links.add(url);
+          }
+        }
+      }
+    }
+    if (isGroupSearchPage()) return;
     const pageGname = getActiveGroupNameFromPage();
     const pageGid = currentGroupIdFromUrl();
     const batch = [];
@@ -740,14 +855,7 @@
     if (batch.length > 0) {
       const useForce = pendingForceSjs;
       pendingForceSjs = false;
-      chrome.runtime.sendMessage({ type: "RADAR_NOTIFS", items: batch, force: useForce }, (res) => {
-        void chrome.runtime.lastError;
-        const matched = res?.data?.matchedItems || [];
-        for (const m of matched) {
-          const card = cardByKey.get(m.key) || (isExactPostPage() ? findPostCards()[0] : null);
-          if (card) highlightMatchedCard(card, m.reason, m.comment);
-        }
-      });
+      chrome.runtime.sendMessage({ type: "RADAR_NOTIFS", items: batch, force: useForce }, showMatches);
     }
   });
 
@@ -768,14 +876,7 @@
       scheduleScan(750);
     }
     if (batch.length > 0) {
-      chrome.runtime.sendMessage({ type: "RADAR_NOTIFS", items: batch, force }, (res) => {
-        void chrome.runtime.lastError;
-        const matched = res?.data?.matchedItems || [];
-        for (const m of matched) {
-          const card = cardByKey.get(m.key) || (isExactPostPage() ? findPostCards()[0] : null);
-          if (card) highlightMatchedCard(card, m.reason, m.comment);
-        }
-      });
+      chrome.runtime.sendMessage({ type: "RADAR_NOTIFS", items: batch, force }, showMatches);
     }
     return batch.length;
   }
@@ -900,32 +1001,23 @@
   }
 
   function getCardSearchableText(card) {
-    const parts = [card.innerText || ""];
+    const messages = Array.from(card.querySelectorAll('[data-ad-comet-preview="message"], [data-ad-preview="message"]'))
+      .filter((el) => !isInsideComment(el));
+    const parts = messages.map((el) => el.innerText || "");
+    if (!parts.length) {
+      const copy = card.cloneNode(true);
+      copy.querySelectorAll('.radar-hs-bar, [contenteditable], [role="article"][aria-label], ul, form').forEach((el) => el.remove());
+      parts.push(copy.textContent || "");
+    }
     card.querySelectorAll('div[role="img"][aria-label], div[style*="background-image"][aria-label]').forEach((bg) => {
-      if (!isInsideComment(bg)) {
-        const lbl = bg.getAttribute("aria-label") || "";
-        if (lbl) parts.push(lbl);
-      }
+      if (!isInsideComment(bg)) parts.push(bg.getAttribute("aria-label") || "");
     });
     return parts.join(" ");
   }
 
   function cardMatchesSnippet(card, snippet) {
-    const normNeedle = normalizeForMatch(snippet);
-    if (!normNeedle || normNeedle.length < 4) return false;
-    const normCard = normalizeForMatch(getCardSearchableText(card));
-    if (!normCard) return false;
-
-    const shortNeedle = normNeedle.slice(0, 32).trim();
-    if (shortNeedle.length >= 8 && normCard.includes(shortNeedle)) return true;
-
-    const tokens = normNeedle.split(" ").filter((w) => w.length >= 2).slice(0, 10);
-    if (tokens.length < 3) return normCard.includes(normNeedle);
-    let hits = 0;
-    for (const tk of tokens) {
-      if (normCard.includes(tk)) hits++;
-    }
-    return hits / tokens.length >= 0.75;
+    const needle = normalizeForMatch(snippet);
+    return needle.length >= 6 && normalizeForMatch(getCardSearchableText(card)).includes(needle);
   }
 
   function setFloatingLocatorStatus(text, actionBtn = undefined) {
@@ -948,114 +1040,115 @@
     }
   }
 
-  function buildHandoffHash(snippet, comment) {
+  function buildHandoffHash() {
     const h = new URLSearchParams();
-    if (snippet) h.set("radar_q", snippet);
+    const state = statusById.get(handoff.postId);
+    const comment = document.querySelector("#rd-ta")?.value ?? handoff.comment;
+    if (handoff.postId) h.set("radar_id", handoff.postId);
+    if (state?.status) h.set("radar_status", state.status);
+    if (handoff.snippet) h.set("radar_q", handoff.snippet);
     if (comment) h.set("radar_cmt", comment);
     return h.toString();
   }
 
   function handleAppHandoff() {
-    if (!location.hash || (!location.hash.includes("radar_cmt=") && !location.hash.includes("radar_q="))) return;
     const params = new URLSearchParams(location.hash.slice(1));
-    const targetSnippet = (params.get("radar_q") || "").trim();
-    const draftComment = (params.get("radar_cmt") || "").trim();
-
-    history.replaceState(null, "", location.pathname + location.search);
-
-    if (draftComment || targetSnippet) {
-      showFloatingDraftBox(draftComment, targetSnippet);
-    }
-    if (targetSnippet) {
-      locateAndScrollToPost(targetSnippet, draftComment, 0, 0);
-    }
+    const snippet = (params.get("radar_q") || "").trim();
+    const comment = (params.get("radar_cmt") || "").trim();
+    if (!snippet && !comment) return;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    handoff = {
+      snippet, comment, postId: params.get("radar_id") || "", status: params.get("radar_status") || "new",
+      path: location.pathname, links: new Set(),
+    };
+    showFloatingDraftBox(comment);
+    if (!isExactPostPage()) requestSjsStories();
+    if (snippet) locateAndScrollToPost(handoff, 0, 0);
   }
 
-  function locateAndScrollToPost(snippet, draftComment, attempt, scrollCount) {
+  function offerGroupSearch(message) {
+    const gid = currentGroupIdFromUrl();
+    const q = buildGroupSearchQuery(handoff.snippet);
+    const action = gid && q ? {
+      label: "Tìm bài trong nhóm",
+      onClick: () => {
+        location.href = "https://www.facebook.com/groups/" + encodeURIComponent(gid) +
+          "/search/?q=" + encodeURIComponent(q) + "#" + buildHandoffHash();
+      },
+    } : null;
+    setFloatingLocatorStatus(message, action);
+  }
+
+  function locateAndScrollToPost(target, attempt, scrollCount) {
+    if (target !== handoff || target.path !== location.pathname || !document.getElementById("radar-draft-floating")) return;
     const exactPage = isExactPostPage();
     const searchPage = isGroupSearchPage();
     const gid = currentGroupIdFromUrl();
-
-    if (attempt === 0 && !exactPage) {
-      setFloatingLocatorStatus("🔎 Đang tìm & cuộn tới đúng bài đăng...");
+    const latest = gid && {
+      label: "Tìm trong Bài mới nhất",
+      onClick: () => {
+        location.href = "https://www.facebook.com/groups/" + encodeURIComponent(gid) +
+          "/?sorting_setting=CHRONOLOGICAL#" + buildHandoffHash();
+      },
+    };
+    if (attempt === 0) {
+      if (searchPage) setFloatingLocatorStatus("Đang tìm bài trong nhóm…", latest);
+      else if (!exactPage) offerGroupSearch("Đang tìm trong các bài mới nhất…");
     }
 
+    if (!exactPage && target.links.size === 1) {
+      location.replace([...target.links][0] + "#" + buildHandoffHash());
+      return;
+    }
     const candidates = findLocatorCandidates();
-    for (const c of candidates) {
-      if (cardMatchesSnippet(c, snippet)) {
-        expandSeeMoreInCard(c);
-        c.style.outline = "3px solid #4285F4";
-        c.style.borderRadius = "16px";
-        c.scrollIntoView({ behavior: "smooth", block: "center" });
-        if (!c.querySelector(".radar-opened-tag")) {
-          const tag = document.createElement("div");
-          tag.className = "radar-opened-tag";
-          tag.textContent = searchPage
-            ? "✦ RADAR HS - BM STUDY · ĐÚNG BÀI ĐĂNG TỪ RADAR — BẤM VÀO BÀI (HOẶC Ô BÌNH LUẬN) RỒI NHẤN CTRL + V"
-            : "✦ RADAR HS - BM STUDY · BÀI ĐĂNG BẠN VỪA MỞ — BẤM VÀO Ô BÌNH LUẬN BÊN DƯỚI RỒI NHẤN CTRL + V";
-          tag.style.cssText =
-            "padding:9px 13px;background:linear-gradient(135deg,#088DF9,#4285F4,#9273CE);color:#fff;font:600 13px 'Google Sans',system-ui,sans-serif;border-radius:12px;margin-bottom:6px;";
-          c.prepend(tag);
+    const matches = candidates.filter((c) => cardMatchesSnippet(c, target.snippet));
+    // Một thẻ và khối article con có thể cùng đại diện cho một bài.
+    const unique = matches.filter((c) => !matches.some((other) => c !== other && c.contains(other)));
+    if (unique.length === 1) {
+      const card = unique[0];
+      expandSeeMoreInCard(card);
+      if (!exactPage && gid && target.links.size < 2) {
+        // Chỉ tự mở liên kết xác định được từ chính thẻ khớp trong cùng nhóm.
+        if (hydrateCardLinks(card, gid) || isCardWaitingHydrate(card)) {
+          setTimeout(() => locateAndScrollToPost(target, attempt + 1, scrollCount), 600);
+          return;
         }
-        setFloatingLocatorStatus("🎯 Đã tìm thấy & cuộn tới đúng bài!", null);
-        return;
+        const url = extractCardDetails(card).href;
+        const direct = extractPostUrlFromHref(url);
+        if (direct?.startsWith("https://www.facebook.com/groups/" + gid + "/posts/")) {
+          location.replace(direct + "#" + buildHandoffHash());
+          return;
+        }
       }
-    }
-
-    // Nếu đã vào thẳng link /posts/<id>/ -> không cuộn bừa qua bài, chỉ chờ bài load xong rồi đánh dấu
-    if (exactPage) {
-      if (attempt < 8) {
-        setTimeout(() => locateAndScrollToPost(snippet, draftComment, attempt + 1, scrollCount), 900);
-      }
+      highlightMatchedCard(card, target, true);
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      setFloatingLocatorStatus("Đã tìm thấy bài trong Radar.", null);
       return;
     }
 
-    if (searchPage) {
-      // Trên trang Tìm kiếm trong nhóm (/groups/<gid>/search/?q=...): chờ kết quả load, cuộn nhẹ tối đa 3 nhịp
-      const maxAttempts = 10;
-      if (attempt < maxAttempts) {
-        let nextScroll = scrollCount;
-        if (candidates.length > 0 && attempt >= 2 && scrollCount < 3) {
-          window.scrollBy(0, 700);
-          nextScroll++;
-        }
-        setTimeout(() => locateAndScrollToPost(snippet, draftComment, attempt + 1, nextScroll), 1000);
-      } else if (gid) {
-        const hash = buildHandoffHash(snippet, draftComment);
-        setFloatingLocatorStatus("ℹ️ Bài mới đăng có thể chưa lên Tìm kiếm FB:", {
-          label: "🕒 Quét trong mục Bài mới nhất của nhóm",
-          onClick: () => {
-            location.href = `https://www.facebook.com/groups/${encodeURIComponent(gid)}/?sorting_setting=CHRONOLOGICAL#${hash}`;
-          },
-        });
+    // Bài dài có thể đang bị Facebook thu gọn.
+    if (attempt === 1) {
+      const prefix = normalizeForMatch(target.snippet).slice(0, 35);
+      for (const c of candidates) {
+        if (normalizeForMatch(getCardSearchableText(c)).includes(prefix)) expandSeeMoreInCard(c);
+      }
+    }
+    if (attempt >= (exactPage ? 8 : searchPage ? 10 : 22)) {
+      if (searchPage) {
+        setFloatingLocatorStatus("Chưa xác định được đúng bài từ kết quả tìm kiếm.", latest);
+      } else {
+        offerGroupSearch("Chưa thấy đúng bài. Bạn có thể tìm lại theo nội dung.");
       }
       return;
     }
-
-    // Trên trang dòng thời gian của nhóm: chờ có thẻ bài mới bắt đầu cuộn, cuộn sâu tối đa 18 nhịp
-    const maxFeedAttempts = 22;
-    if (attempt < maxFeedAttempts && scrollCount < 18) {
-      let nextScroll = scrollCount;
-      if (candidates.length > 0 && attempt >= 1) {
-        window.scrollBy(0, 900);
-        nextScroll++;
-      }
-      setTimeout(() => locateAndScrollToPost(snippet, draftComment, attempt + 1, nextScroll), 1100);
-    } else if (gid) {
-      const q = buildGroupSearchQuery(snippet);
-      const hash = buildHandoffHash(snippet, draftComment);
-      if (q) {
-        setFloatingLocatorStatus("ℹ️ Chưa thấy bài ở đầu nhóm — thử tìm trong nhóm:", {
-          label: "🔎 Tìm chính xác bài này trong nhóm",
-          onClick: () => {
-            location.href = `https://www.facebook.com/groups/${encodeURIComponent(gid)}/search/?q=${encodeURIComponent(q)}#${hash}`;
-          },
-        });
-      }
+    if (!exactPage && candidates.length && attempt >= 2 && scrollCount < (searchPage ? 3 : 18)) {
+      window.scrollBy(0, searchPage ? 700 : 900);
+      scrollCount++;
     }
+    setTimeout(() => locateAndScrollToPost(target, attempt + 1, scrollCount), 1000);
   }
 
-  function showFloatingDraftBox(initialComment, targetSnippet = "") {
+  function showFloatingDraftBox(initialComment) {
     const old = document.getElementById("radar-draft-floating");
     if (old) old.remove();
 
@@ -1063,7 +1156,7 @@
     const box = document.createElement("div");
     box.id = "radar-draft-floating";
     box.style.cssText =
-      "position:fixed;right:18px;bottom:18px;width:356px;max-width:92vw;z-index:2147483647;" +
+      "position:fixed;right:18px;bottom:18px;width:386px;max-width:calc(100vw - 36px);max-height:calc(100vh - 36px);overflow:auto;box-sizing:border-box;z-index:2147483647;" +
       "background:#FFFFFF;color:#1F1F1F;border:1px solid #DCE4F2;border-top:4px solid #4285F4;border-radius:20px;padding:14px;" +
       "box-shadow:0 12px 34px rgba(15,23,42,.16),0 2px 10px rgba(66,133,244,.12);font:13.5px/1.45 'Google Sans',system-ui,sans-serif;";
 
@@ -1097,29 +1190,7 @@
       navigator.clipboard?.writeText(initialComment).catch(() => {});
     }
 
-    // Nếu đang ở trang nhóm (chưa vào đúng link /posts/) -> gắn sẵn nút chuyển nhanh Tìm kiếm / Bài mới nhất nếu cần
-    const gid = currentGroupIdFromUrl();
-    if (gid && targetSnippet && !isExactPostPage()) {
-      const hash = buildHandoffHash(targetSnippet, initialComment);
-      if (isGroupSearchPage()) {
-        setFloatingLocatorStatus("🔎 Đang định vị đúng bài trong kết quả tìm kiếm...", {
-          label: "🕒 Hoặc xem trong mục Bài mới nhất",
-          onClick: () => {
-            location.href = `https://www.facebook.com/groups/${encodeURIComponent(gid)}/?sorting_setting=CHRONOLOGICAL#${hash}`;
-          },
-        });
-      } else {
-        const q = buildGroupSearchQuery(targetSnippet);
-        if (q) {
-          setFloatingLocatorStatus("🔎 Đang tìm & cuộn tới đúng bài đăng...", {
-            label: "🔎 Tìm ngay bằng ô Tìm kiếm trong nhóm",
-            onClick: () => {
-              location.href = `https://www.facebook.com/groups/${encodeURIComponent(gid)}/search/?q=${encodeURIComponent(q)}#${hash}`;
-            },
-          });
-        }
-      }
-    }
+    addPostActions(box, handoff.postId, handoff.status);
 
     box.querySelector("#rd-close").onclick = () => box.remove();
     box.querySelector("#rd-copy").onclick = async () => {

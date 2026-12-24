@@ -1,0 +1,48 @@
+.radar-hs-bar,
+.radar-hs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  color: #1f1f1f;
+  font: 600 13px/1.4 "Google Sans", system-ui, sans-serif;
+}
+.radar-hs-bar {
+  margin: 6px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid #c8ddfc;
+  background: #f0f4f9;
+  box-shadow: 0 2px 10px rgba(66, 133, 244, .12);
+  color: #1a56db;
+}
+.radar-hs-bar > span { flex: 1 1 210px; overflow-wrap: anywhere; }
+#radar-draft-floating .radar-hs-actions { margin-top: 9px; }
+.radar-hs-actions button,
+.radar-hs-bar .radar-hs-copy {
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font: inherit;
+  color: #23446d;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #d0dded;
+}
+.radar-hs-bar .radar-hs-copy {
+  color: #fff;
+  border: 0;
+  background: linear-gradient(135deg, #088df9, #346cd3 52%, #7752b5);
+}
+.radar-hs-actions button { flex: 1 1 auto; }
+.radar-hs-actions button:hover { background: #edf4ff; border-color: #4285f4; }
+.radar-hs-actions button:focus-visible,
+.radar-hs-bar .radar-hs-copy:focus-visible { outline: 2px solid #1a56db; outline-offset: 2px; }
+.radar-hs-actions button[aria-pressed="true"] { background: #deebff; color: #164baf; border-color: #8ab4f8; }
+.radar-hs-actions button:disabled { cursor: wait; opacity: .65; }
+.radar-hs-actions [role="status"] { flex: 1 0 100%; color: #137333; font-size: 12px; font-weight: 500; }
+.radar-hs-actions [role="status"]:empty { display: none; }
+.radar-hs-actions [role="status"].error { color: #a50e0e; }

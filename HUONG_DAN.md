@@ -102,10 +102,12 @@ Khi bài **ĐẠT**, hệ thống tự động chọn đúng mẫu bình luận 
 
 ### Bước 3: Thao tác chốt học sinh trong 3 giây khi có thông báo
 - **Khi đang ngồi máy tính:**
-  1. Thấy thông báo nổ → bấm vào thông báo (hoặc mở tab `Radar HS`) → bấm nút xanh **`📋 Copy & mở bài`**.
-  2. Trình duyệt tự mở Facebook, **tự cuộn tới đúng bài đăng** (đóng khung xanh dương `🎯 BÀI ĐĂNG BẠN VỪA MỞ TỪ RADAR HS`), đồng thời hiện **hộp nổi Bình luận soạn sẵn** ở góc dưới phải (và đã chép sẵn vào Clipboard).
-  3. Bạn click vào ô *"Viết bình luận..."* của bài viết → nhấn **`Ctrl + V`** → **`Enter`**.
-  4. Quay lại `Radar HS` bấm **`✅ Đã bình luận`** để chuyển bài sang lịch sử đã xử lý.
+  1. Mở bài trong Radar HS và bấm **📋 Copy** để sao chép bình luận và mở Facebook.
+  2. Radar ưu tiên đường dẫn trực tiếp. Nếu chỉ có đường dẫn tìm kiếm, tiện ích sẽ đối chiếu nội dung trong nhóm. Khi chưa thấy bài, bạn có thể chọn **Tìm trong Bài mới nhất**.
+  3. Kiểm tra bài, bấm vào ô *Viết bình luận*, nhấn **Ctrl + V**, chỉnh nội dung rồi tự nhấn **Enter** để gửi.
+  4. Bấm **Đã bình luận** hoặc **Bỏ qua** ngay trên thanh BM STUDY của bài viết hoặc trong khung bình luận nổi. Hai nút này chỉ chuyển mục trong Radar. Khi thấy thông báo đã chuyển, bộ đếm trong app sẽ cập nhật. Muốn hoàn tác, mở mục tương ứng trong app và chọn **Đưa về Mới**.
+
+  Nếu vừa cập nhật tiện ích lên v3.10, hãy khởi động lại Radar trên máy, vào `chrome://extensions`, bấm **Tải lại** ở **Radar HS - BM Study**, rồi tải lại app và các tab Facebook đang mở.
 - **Khi đang cầm điện thoại ở ngoài:**
   1. Điện thoại rung thông báo từ App `Radar HS` → bấm vào thông báo.
   2. Bấm **`📋 Copy & mở bài`** → App tự copy mẫu bình luận đúng môn và chuyển sang ứng dụng/trình duyệt Facebook mở bài đó → bạn nhấn giữ ô bình luận chọn **Dán (Paste)** → **Gửi**.
