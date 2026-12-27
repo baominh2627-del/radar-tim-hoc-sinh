@@ -257,13 +257,19 @@ function listenPosts() {
     first = false;
     if (focusId) {
       const p = posts.find((x) => x.id === focusId);
-      if (p) currentTab = p.status || "new";
+      if (p && (p.status || "new") !== "new") focusId = null;
+      if (new URLSearchParams(location.search).has("id")) {
+        const cleanUrl = new URL(location.href);
+        cleanUrl.searchParams.delete("id");
+        history.replaceState(history.state, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
     }
     render();
   }, (err) => toast("Lỗi tải dữ liệu: " + err.message, 5000));
 }
 
 async function setStatus(id, status) {
+  if (focusId === id) focusId = null;
   clickedIds.delete(id);
   saveClickedIds();
   await updateDoc(doc(db, "posts", id), { status, opened: false, updatedAt: serverTimestamp() });
@@ -400,9 +406,9 @@ async function initPush(askPermission) {
 
 navigator.serviceWorker?.addEventListener("message", (e) => {
   if (e.data?.type === "open-post" && e.data.postId) {
-    focusId = e.data.postId;
-    const p = posts.find((x) => x.id === focusId);
-    if (p) currentTab = p.status || "new";
+    currentTab = "new";
+    const p = posts.find((x) => x.id === e.data.postId);
+    focusId = (!p || (p.status || "new") === "new") ? e.data.postId : null;
     render();
   }
 });
