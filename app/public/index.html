@@ -9,7 +9,7 @@
   <link rel="icon" href="/icons/icon-192.png?v=radar3" />
   <link rel="apple-touch-icon" href="/icons/icon-maskable-192.png?v=radar3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="/style.css?v=radar5" />
+  <link rel="stylesheet" href="/style.css?v=radar7" />
   <script src="/firebase-config.js"></script>
 </head>
 <body>
@@ -80,6 +80,13 @@
           </div>
           <textarea id="tpl-hoa" rows="6"></textarea>
         </div>
+        <div class="tpl-card">
+          <div class="tpl-top">
+            <strong>🎲 Môn ngẫu nhiên</strong>
+            <button data-copy-tpl="ngau_nhien" class="btn small primary">📋 Copy</button>
+          </div>
+          <textarea id="tpl-ngau_nhien" rows="6" placeholder="Nhập mẫu bình luận môn ngẫu nhiên rồi bấm Lưu chỉnh sửa..."></textarea>
+        </div>
       </div>
     </section>
   </section>
@@ -105,6 +112,7 @@
             <button type="button" data-pick="toan" class="chip">📘 Toán</button>
             <button type="button" data-pick="ly" class="chip">⚡ Lý</button>
             <button type="button" data-pick="hoa" class="chip">🧪 Hóa</button>
+            <button type="button" data-pick="ngau_nhien" class="chip">🎲 Ngẫu nhiên</button>
           </div>
         </div>
         <textarea class="comment" rows="5"></textarea>
@@ -118,6 +126,6 @@
     </article>
   </template>
 
-  <script type="module" src="/app.js?v=radar6"></script>
+  <script type="module" src="/app.js?v=radar7"></script>
 </body>
 </html>

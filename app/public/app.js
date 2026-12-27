@@ -15,7 +15,7 @@ const db = getFirestore(app);
 
 const $ = (s) => document.querySelector(s);
 let posts = [];
-let templates = { toan: "", ly: "", hoa: "" };
+let templates = { toan: "", ly: "", hoa: "", ngau_nhien: "" };
 let currentTab = "new";
 let focusId = new URLSearchParams(location.search).get("id");
 let unsub = null;
@@ -63,7 +63,7 @@ function guessTemplateByReason(reason = "") {
   if (reason.includes("Toán") && templates.toan) return templates.toan;
   if (reason.includes("Lý") && templates.ly) return templates.ly;
   if (reason.includes("Hóa") && templates.hoa) return templates.hoa;
-  return templates.toan || templates.ly || templates.hoa || "";
+  return templates.toan || templates.ly || templates.hoa || templates.ngau_nhien || "";
 }
 
 const RESERVED_GROUP_SLUGS = new Set([
@@ -184,10 +184,16 @@ function listenTemplates() {
   unsubTpls = onSnapshot(doc(db, "settings", "templates"), (snap) => {
     if (snap.exists()) {
       const d = snap.data();
-      templates = { toan: d.toan || "", ly: d.ly || "", hoa: d.hoa || "" };
+      templates = {
+        toan: d.toan || "",
+        ly: d.ly || "",
+        hoa: d.hoa || "",
+        ngau_nhien: d.ngau_nhien || "",
+      };
       if (document.activeElement !== $("#tpl-toan")) $("#tpl-toan").value = templates.toan;
       if (document.activeElement !== $("#tpl-ly")) $("#tpl-ly").value = templates.ly;
       if (document.activeElement !== $("#tpl-hoa")) $("#tpl-hoa").value = templates.hoa;
+      if (document.activeElement !== $("#tpl-ngau_nhien")) $("#tpl-ngau_nhien").value = templates.ngau_nhien;
       render();
     }
   });
@@ -196,7 +202,7 @@ function listenTemplates() {
 document.querySelectorAll("[data-copy-tpl]").forEach((btn) => {
   btn.onclick = () => {
     const k = btn.dataset.copyTpl;
-    const label = { toan: "Toán", ly: "Lý", hoa: "Hóa" }[k] || k;
+    const label = { toan: "Toán", ly: "Lý", hoa: "Hóa", ngau_nhien: "Ngẫu nhiên" }[k] || k;
     const val = $(`#tpl-${k}`).value;
     copyText(val, `📋 Đã sao chép mẫu môn ${label}!`);
   };
@@ -207,6 +213,7 @@ $("#btn-save-tpls").onclick = async () => {
     toan: $("#tpl-toan").value.trim(),
     ly: $("#tpl-ly").value.trim(),
     hoa: $("#tpl-hoa").value.trim(),
+    ngau_nhien: $("#tpl-ngau_nhien").value.trim(),
     updatedAt: serverTimestamp(),
   };
   await setDoc(doc(db, "settings", "templates"), data, { merge: true });
@@ -298,7 +305,7 @@ function render() {
     el.querySelectorAll("[data-pick]").forEach((chip) => {
       chip.onclick = () => {
         const k = chip.dataset.pick;
-        const label = { toan: "Toán", ly: "Lý", hoa: "Hóa" }[k] || k;
+        const label = { toan: "Toán", ly: "Lý", hoa: "Hóa", ngau_nhien: "Ngẫu nhiên" }[k] || k;
         const val = $(`#tpl-${k}`)?.value || templates[k] || "";
         if (val) {
           ta.value = val;
