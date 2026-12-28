@@ -21,6 +21,8 @@
 }
 .radar-hs-bar > span { flex: 1 1 210px; overflow-wrap: anywhere; }
 #radar-draft-floating .radar-hs-actions { margin-top: 9px; }
+#radar-draft-floating #rd-toggle:hover,
+#radar-draft-floating #rd-close:hover { background: #E3ECF8 !important; color: #1F1F1F !important; }
 .radar-hs-actions button,
 .radar-hs-bar .radar-hs-copy {
   min-height: 34px;

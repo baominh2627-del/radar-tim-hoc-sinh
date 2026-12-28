@@ -1148,9 +1148,16 @@
     setTimeout(() => locateAndScrollToPost(target, attempt + 1, scrollCount), 1000);
   }
 
+  const DRAFT_POS_KEY = "radar_draft_box_pos_v1";
+  let draftResizeCleanup = null;
+
   function showFloatingDraftBox(initialComment) {
     const old = document.getElementById("radar-draft-floating");
     if (old) old.remove();
+    if (draftResizeCleanup) {
+      draftResizeCleanup();
+      draftResizeCleanup = null;
+    }
 
     const logoUrl = chrome.runtime.getURL("icons/radar-hs-logo.png");
     const box = document.createElement("div");
@@ -1161,28 +1168,37 @@
       "box-shadow:0 12px 34px rgba(15,23,42,.16),0 2px 10px rgba(66,133,244,.12);font:13.5px/1.45 'Google Sans',system-ui,sans-serif;";
 
     box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <img src="${logoUrl}" alt="Radar HS - BM Study" style="height:28px;width:auto;display:block;" />
-          <span style="padding:2px 8px;border-radius:999px;background:#EDF4FF;color:#1A56DB;font-weight:700;font-size:11.5px;">✦ Bình luận sẵn</span>
+      <div id="rd-header" title="Kéo để di chuyển · Nháy đúp để thu gọn" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;cursor:grab;user-select:none;touch-action:none;">
+        <div style="display:flex;align-items:center;gap:7px;min-width:0;pointer-events:none;">
+          <span aria-hidden="true" style="color:#94A3B8;font-size:15px;line-height:1;letter-spacing:-1px;flex-shrink:0;">⋮⋮</span>
+          <img src="${logoUrl}" alt="Radar HS - BM Study" draggable="false" style="height:26px;width:auto;display:block;flex-shrink:0;" />
+          <span style="padding:2px 8px;border-radius:999px;background:#EDF4FF;color:#1A56DB;font-weight:700;font-size:11.5px;white-space:nowrap;">✦ Bình luận sẵn</span>
         </div>
-        <button id="rd-close" style="background:#F0F4F9;border:0;color:#5F6368;width:26px;height:26px;border-radius:999px;font-size:14px;cursor:pointer;">✕</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button id="rd-toggle" type="button" title="Thu gọn" aria-label="Thu gọn" aria-expanded="true" style="background:#F0F4F9;border:0;color:#5F6368;width:26px;height:26px;border-radius:999px;font-size:16px;font-weight:700;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">−</button>
+          <button id="rd-close" type="button" title="Đóng" aria-label="Đóng" style="background:#F0F4F9;border:0;color:#5F6368;width:26px;height:26px;border-radius:999px;font-size:14px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">✕</button>
+        </div>
       </div>
-      <div id="rd-loc-status" style="display:none;color:#1A56DB;font-size:12px;font-weight:600;margin-bottom:6px;"></div>
-      <button id="rd-loc-action" type="button" style="display:none;width:100%;margin-bottom:8px;padding:7px 10px;border-radius:999px;border:1px solid #C8DDFC;background:#EDF4FF;color:#1A56DB;font-weight:600;font-size:12px;cursor:pointer;"></button>
-      <div id="rd-chips" style="display:flex;gap:6px;margin-bottom:8px;">
-        <button data-m="toan" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">📘 Toán</button>
-        <button data-m="ly" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">⚡ Lý</button>
-        <button data-m="hoa" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">🧪 Hóa</button>
+      <div id="rd-body">
+        <div id="rd-loc-status" style="display:none;color:#1A56DB;font-size:12px;font-weight:600;margin-bottom:6px;"></div>
+        <button id="rd-loc-action" type="button" style="display:none;width:100%;margin-bottom:8px;padding:7px 10px;border-radius:999px;border:1px solid #C8DDFC;background:#EDF4FF;color:#1A56DB;font-weight:600;font-size:12px;cursor:pointer;"></button>
+        <div id="rd-chips" style="display:flex;gap:6px;margin-bottom:8px;">
+          <button data-m="toan" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">📘 Toán</button>
+          <button data-m="ly" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">⚡ Lý</button>
+          <button data-m="hoa" style="flex:1;padding:5px;border-radius:999px;border:1px solid #DCE4F2;background:#F0F4F9;color:#1F1F1F;font-weight:600;cursor:pointer;font-size:12px;">🧪 Hóa</button>
+        </div>
+        <textarea id="rd-ta" rows="5" style="width:100%;box-sizing:border-box;background:#F8FAFD;color:#1F1F1F;border:1px solid #DCE4F2;border-radius:12px;padding:9px;font:inherit;resize:vertical;"></textarea>
+        <div style="display:flex;gap:8px;margin-top:9px;align-items:center;">
+          <button id="rd-copy" style="flex:1;padding:9px;border-radius:999px;border:0;background:linear-gradient(135deg,#088DF9 0%,#4285F4 52%,#9273CE 100%);color:#fff;font-weight:600;cursor:pointer;box-shadow:0 2px 10px rgba(66,133,244,.28);">📋 Copy bình luận</button>
+        </div>
+        <div id="rd-msg" style="color:#137333;font-size:12px;font-weight:500;margin-top:6px;">Đã copy sẵn — bấm ô bình luận FB rồi nhấn Ctrl + V!</div>
       </div>
-      <textarea id="rd-ta" rows="5" style="width:100%;box-sizing:border-box;background:#F8FAFD;color:#1F1F1F;border:1px solid #DCE4F2;border-radius:12px;padding:9px;font:inherit;resize:vertical;"></textarea>
-      <div style="display:flex;gap:8px;margin-top:9px;align-items:center;">
-        <button id="rd-copy" style="flex:1;padding:9px;border-radius:999px;border:0;background:linear-gradient(135deg,#088DF9 0%,#4285F4 52%,#9273CE 100%);color:#fff;font-weight:600;cursor:pointer;box-shadow:0 2px 10px rgba(66,133,244,.28);">📋 Copy bình luận</button>
-      </div>
-      <div id="rd-msg" style="color:#137333;font-size:12px;font-weight:500;margin-top:6px;">Đã copy sẵn — bấm ô bình luận FB rồi nhấn Ctrl + V!</div>
     `;
     document.body.appendChild(box);
 
+    const header = box.querySelector("#rd-header");
+    const body = box.querySelector("#rd-body");
+    const toggleBtn = box.querySelector("#rd-toggle");
     const ta = box.querySelector("#rd-ta");
     const msg = box.querySelector("#rd-msg");
     ta.value = initialComment || "";
@@ -1190,9 +1206,114 @@
       navigator.clipboard?.writeText(initialComment).catch(() => {});
     }
 
-    addPostActions(box, handoff.postId, handoff.status);
+    addPostActions(body, handoff.postId, handoff.status);
 
-    box.querySelector("#rd-close").onclick = () => box.remove();
+    // Giữ khung nổi luôn nằm gọn trong màn hình sau khi kéo, thu gọn/mở rộng hoặc đổi cỡ cửa sổ
+    let hasCustomPos = false;
+    function setClampedPosition(left, top) {
+      const pad = 8;
+      const maxLeft = Math.max(pad, window.innerWidth - box.offsetWidth - pad);
+      const maxTop = Math.max(pad, window.innerHeight - box.offsetHeight - pad);
+      const clampedLeft = Math.min(Math.max(pad, left), maxLeft);
+      const clampedTop = Math.min(Math.max(pad, top), maxTop);
+      box.style.left = `${Math.round(clampedLeft)}px`;
+      box.style.top = `${Math.round(clampedTop)}px`;
+      box.style.right = "auto";
+      box.style.bottom = "auto";
+      hasCustomPos = true;
+      return { left: Math.round(clampedLeft), top: Math.round(clampedTop) };
+    }
+
+    // Khôi phục vị trí người dùng đã kéo ở lần trước (nếu có)
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFT_POS_KEY) || "null");
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+        setClampedPosition(saved.left, saved.top);
+      }
+    } catch {}
+
+    // Thu gọn / Mở rộng khung nổi
+    let collapsed = false;
+    function applyCollapsed(next) {
+      collapsed = !!next;
+      body.style.display = collapsed ? "none" : "block";
+      header.style.marginBottom = collapsed ? "0" : "8px";
+      box.style.width = collapsed ? "auto" : "386px";
+      box.style.padding = collapsed ? "10px 12px" : "14px";
+      box.style.overflow = collapsed ? "hidden" : "auto";
+      toggleBtn.textContent = collapsed ? "+" : "−";
+      toggleBtn.title = collapsed ? "Mở rộng" : "Thu gọn";
+      toggleBtn.setAttribute("aria-label", collapsed ? "Mở rộng" : "Thu gọn");
+      toggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      if (hasCustomPos) {
+        const r = box.getBoundingClientRect();
+        setClampedPosition(r.left, r.top);
+      }
+    }
+    toggleBtn.onclick = (e) => {
+      e.stopPropagation();
+      applyCollapsed(!collapsed);
+    };
+    header.ondblclick = (e) => {
+      if (e.target.closest("button")) return;
+      applyCollapsed(!collapsed);
+    };
+
+    // Kéo thả di chuyển tự do bằng thanh tiêu đề (hỗ trợ cả chuột lẫn cảm ứng)
+    let drag = null;
+    header.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      e.preventDefault();
+      const rect = box.getBoundingClientRect();
+      drag = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startLeft: rect.left,
+        startTop: rect.top,
+        moved: false,
+      };
+      header.style.cursor = "grabbing";
+      try { header.setPointerCapture(e.pointerId); } catch {}
+    });
+    header.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+      drag.moved = true;
+      setClampedPosition(drag.startLeft + dx, drag.startTop + dy);
+    });
+    function endDrag(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const wasMoved = drag.moved;
+      drag = null;
+      header.style.cursor = "grab";
+      try { header.releasePointerCapture(e.pointerId); } catch {}
+      if (wasMoved) {
+        const r = box.getBoundingClientRect();
+        const pos = setClampedPosition(r.left, r.top);
+        try { localStorage.setItem(DRAFT_POS_KEY, JSON.stringify(pos)); } catch {}
+      }
+    }
+    header.addEventListener("pointerup", endDrag);
+    header.addEventListener("pointercancel", endDrag);
+
+    const onResize = () => {
+      if (!hasCustomPos) return;
+      const r = box.getBoundingClientRect();
+      setClampedPosition(r.left, r.top);
+    };
+    window.addEventListener("resize", onResize);
+    draftResizeCleanup = () => window.removeEventListener("resize", onResize);
+
+    box.querySelector("#rd-close").onclick = () => {
+      if (draftResizeCleanup) {
+        draftResizeCleanup();
+        draftResizeCleanup = null;
+      }
+      box.remove();
+    };
     box.querySelector("#rd-copy").onclick = async () => {
       try {
         await navigator.clipboard.writeText(ta.value);
